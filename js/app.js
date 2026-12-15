@@ -5,7 +5,7 @@
   const LS_KEY = 'forge_data_v1';
   const KG_PER_LB = 0.45359237;
   const ACCENT = '#C9F73A';
-  const APP_VERSION = '1.1.3';
+  const APP_VERSION = '2.0.0';
   const MUSCLES = window.FORGE_MUSCLES;
   const MUSCLE_MAP = {};
   MUSCLES.forEach(m => { MUSCLE_MAP[m.id] = m; });
@@ -54,7 +54,10 @@
     sync: '<path d="M4 12a8 8 0 0 1 14-5M20 12a8 8 0 0 1-14 5M18 3v4h-4M6 21v-4h4"/>',
     copy: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
     medal: '<circle cx="12" cy="15" r="5"/><path d="M8 3h8l-2 6h-4zM12 13v2M10.5 16h3"/>',
-    body: '<circle cx="12" cy="4.5" r="2.5"/><path d="M12 7v8M8 10h8M12 15l-3 6M12 15l3 6"/>'
+    body: '<circle cx="12" cy="4.5" r="2.5"/><path d="M12 7v8M8 10h8M12 15l-3 6M12 15l3 6"/>',
+    sparkles: '<path d="M11 3l1.8 4.7L17.5 9.5l-4.7 1.8L11 16l-1.8-4.7L4.5 9.5l4.7-1.8z"/><path d="M18.5 14l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/>',
+    target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/>',
+    zap: '<path d="M13 2L4 14h6l-1 8 9-12h-6z"/>'
   };
   function icon(name, size) {
     const s = size || 22;
@@ -422,6 +425,7 @@
     statsExerciseMetric: 'e1rm',
     statsBmMetric: 'weight',
     statsMuscleRange: 30,
+    statsFrame: 'all',
     exChartMetric: 'e1rm',
     routineFolder: 'all',
     hevyBusy: false,
@@ -456,6 +460,19 @@
   function workoutDuration(w) {
     if (w.finishedAt && w.finishedAt > w.startedAt) return w.finishedAt - w.startedAt;
     return Date.now() - w.startedAt;
+  }
+  function workoutReps(w) {
+    let n = 0;
+    (w.exercises || []).forEach(ex => workingSets(ex).forEach(s => { n += Number(s.reps) || 0; }));
+    return n;
+  }
+  function workoutMuscles(w) {
+    const map = {};
+    (w.exercises || []).forEach(ex => {
+      const id = getExercise(ex.exerciseId).muscle;
+      workingSets(ex).forEach(() => { map[id] = (map[id] || 0) + 1; });
+    });
+    return Object.keys(map).map(id => ({ id: id, name: getMuscle(id).name, color: getMuscle(id).color, count: map[id] })).sort((a, b) => b.count - a.count);
   }
   function lastPerformance(exerciseId) {
     let best = null;
@@ -671,6 +688,7 @@
     const inner = modalContent(m);
     if (!inner) { root.innerHTML = ''; return; }
     root.innerHTML = '<div class="modal-backdrop" data-backdrop="1"><div class="sheet ' + (inner.cls || '') + '" role="dialog" aria-modal="true">' + inner.html + '</div></div>';
+    if (m.type === 'year-review') attachYearScroll();
     document.documentElement.classList.toggle('modal-open', true);
   }
 
@@ -749,6 +767,9 @@
     const muscleTotal = muscles.reduce((a, m) => a + m.count, 0);
     const bw = latestBodyweight();
     const routinesToShow = data.routines.slice(0, 3);
+    const yrDef = yearReviewDefaultYear();
+    const yrWsHome = data.workouts.filter(w => new Date(w.startedAt).getFullYear() === yrDef);
+    const yrVolHome = yrWsHome.reduce((a, w) => a + workoutVolumeKg(w), 0);
 
     const muscleHtml = muscles.length
       ? '<div class="hbars">' + muscles.slice(0, 6).map(m =>
@@ -783,6 +804,11 @@
           '<button class="quick-tile card" data-action="goto-exercises"><span class="qt-ic">' + icon('book', 20) + '</span><span><strong>Ejercicios</strong><small>' + allExercises().length + ' en la biblioteca</small></span></button>' +
           '<button class="quick-tile card" data-action="open-bodyweight"><span class="qt-ic">' + icon('ruler', 20) + '</span><span><strong>' + (bw && bw.latest.weight > 0 ? fmtWeight(bw.latest.weight, true, 1) : 'Medidas') + '</strong><small>' + (bw ? 'Peso y perímetros' : 'Añadir medidas') + '</small></span></button>' +
         '</div>' +
+        (yrWsHome.length ? '<button class="home-recap card" type="button" data-action="open-year-review" data-year="' + yrDef + '">' +
+          '<span class="hr-ic">' + icon('sparkles', 20) + '</span>' +
+          '<span class="hr-txt"><strong>Resumen ' + yrDef + '</strong><small>' + yrWsHome.length + (yrWsHome.length === 1 ? ' entreno' : ' entrenos') + ' · ' + fmtVolume(yrVolHome, true, 0) + ' · Mira tu año en cifras</small></span>' +
+          icon('right', 18) +
+        '</button>' : '') +
         '<section class="section">' +
           '<div class="section-head"><h2>Tus rutinas</h2>' + (data.routines.length > 3 ? '<button class="link-btn" data-action="goto-tab" data-tab="routines">Ver todas</button>' : '') + '</div>' +
           (routinesToShow.length
@@ -1538,6 +1564,45 @@
     const totalVolKg = data.workouts.reduce((a, w) => a + workoutVolumeKg(w), 0);
     const totalMs = data.workouts.reduce((a, w) => a + workoutDuration(w), 0);
     const streak = weeklyStreak();
+    const nameRaw = data.settings.name.trim();
+    const initials = nameRaw ? nameRaw.split(/\s+/).slice(0, 2).map(x => x.charAt(0).toUpperCase()).join('') : '';
+    const firstTs = data.workouts.length ? Math.min.apply(null, data.workouts.map(w => w.startedAt)) : 0;
+    const activeDaysTotal = {};
+    data.workouts.forEach(w => { activeDaysTotal[dayKey(w.startedAt)] = true; });
+    const yrDef = yearReviewDefaultYear();
+    const yrQuickWs = data.workouts.filter(w => new Date(w.startedAt).getFullYear() === yrDef);
+    const yrBannerSub = yrQuickWs.length
+      ? yrQuickWs.length + (yrQuickWs.length === 1 ? ' entreno' : ' entrenos') + ' · ' + fmtVolume(yrQuickWs.reduce((a, w) => a + workoutVolumeKg(w), 0), true, 0)
+      : 'Tu año en cifras, serie a serie';
+    const statsFrame = state.statsFrame === '12w' || state.statsFrame === 'year' ? state.statsFrame : 'all';
+    const frameInfo = statsFrameTotals(statsFrame);
+    const frameSub = statsFrame === '12w' ? 'Últimas 12 semanas' : statsFrame === 'year' ? 'Este año' : 'Todo tu historial';
+    const heatmap = activityHeatmapHtml();
+    const profileHtml =
+      '<section class="profile-head card">' +
+        '<div class="profile-ava">' + (initials ? esc(initials) : icon('user', 24)) + '</div>' +
+        '<div class="profile-id"><strong class="profile-name">' + esc(nameRaw || 'Atleta Forge') + '</strong>' +
+          '<small>' + (firstTs ? 'Forjando desde ' + esc(monthShort(new Date(firstTs)) + ' ' + new Date(firstTs).getFullYear()) : 'Tu primer entreno te espera') + '</small></div>' +
+        '<button class="icon-btn subtle" type="button" data-action="open-settings" aria-label="Ajustes">' + icon('gear', 20) + '</button>' +
+      '</section>' +
+      '<div class="profile-totals">' +
+        '<div><strong>' + fmtInt(totalWorkouts) + '</strong><span>Entrenos</span></div>' +
+        '<div><strong>' + fmtInt(Object.keys(activeDaysTotal).length) + '</strong><span>Días activos</span></div>' +
+        '<div><strong>' + streak + '</strong><span>Racha sem.</span></div>' +
+      '</div>' +
+      '<section class="dash-section">' +
+        '<button class="yr-banner" type="button" data-action="open-year-review" data-year="' + yrDef + '">' +
+          '<span class="yr-banner-ic">' + icon('sparkles', 20) + '</span>' +
+          '<span class="yr-banner-txt"><strong>Resumen ' + yrDef + '</strong><small>' + esc(yrBannerSub) + '</small></span>' +
+          icon('right', 18) +
+        '</button>' +
+        '<div class="dash-grid">' +
+          '<button class="dash-tile card" type="button" data-action="goto-tab" data-tab="history"><span class="dt-ic">' + icon('calendar', 19) + '</span><strong>Calendario</strong><small>Tu historial por días</small></button>' +
+          '<button class="dash-tile card" type="button" data-action="goto-exercises"><span class="dt-ic">' + icon('book', 19) + '</span><strong>Ejercicios</strong><small>' + allExercises().length + ' en la biblioteca</small></button>' +
+          '<button class="dash-tile card" type="button" data-action="dash-measures"><span class="dt-ic">' + icon('ruler', 19) + '</span><strong>Medidas</strong><small>' + (data.bodyweight.length ? data.bodyweight.length + (data.bodyweight.length === 1 ? ' registro' : ' registros') : 'Peso y perímetros') + '</small></button>' +
+          '<button class="dash-tile card" type="button" data-action="dash-stats"><span class="dt-ic">' + icon('chartUp', 19) + '</span><strong>Estadísticas</strong><small>Rangos, músculos y récords</small></button>' +
+        '</div>' +
+      '</section>';
     const rangeDays = state.statsMuscleRange || 30;
     const muscleMap = bodyMapData(rangeDays);
     const muscles = muscleSetsSince(Date.now() - rangeDays * 86400000);
@@ -1617,12 +1682,29 @@
     return '<div class="view tab-view">' +
       '<header class="top-bar"><div class="page-title">Progreso</div><span class="pill">' + unit().toUpperCase() + '</span></header>' +
       '<main class="content">' +
-        '<div class="stat-grid">' +
+        profileHtml +
+        '<div class="stat-grid" id="stats-grid">' +
           '<div class="stat-card card"><span class="stat-ic">' + icon('dumbbell', 18) + '</span><strong>' + fmtInt(totalWorkouts) + '</strong><small>Entrenamientos</small></div>' +
           '<div class="stat-card card"><span class="stat-ic">' + icon('chartUp', 18) + '</span><strong>' + fmtVolume(totalVolKg, false, 0) + '</strong><small>' + unit() + ' de volumen</small></div>' +
           '<div class="stat-card card"><span class="stat-ic">' + icon('clock', 18) + '</span><strong>' + esc(fmtTotalHours(totalMs)) + '</strong><small>Tiempo entrenando</small></div>' +
           '<div class="stat-card card"><span class="stat-ic">' + icon('flame', 18) + '</span><strong>' + streak + '</strong><small>' + (streak === 1 ? 'Semana de racha' : 'Semanas de racha') + '</small></div>' +
         '</div>' +
+
+        '<section class="card pad frame-card" id="sec-stats">' +
+          '<div class="row-between mb-12"><div><h2 class="card-title">Estadísticas</h2><small class="muted tiny">' + frameSub + '</small></div>' +
+          segmented([{ value: '12w', label: '12 sem' }, { value: 'year', label: 'Año' }, { value: 'all', label: 'Todo' }], statsFrame, 'stats-frame', 'frame') + '</div>' +
+          '<div class="frame-stats">' +
+            '<div><strong>' + fmtInt(frameInfo.count) + '</strong><small>Entrenos</small></div>' +
+            '<div><strong>' + fmtVolume(frameInfo.volumeKg, false, 0) + '</strong><small>' + unit() + ' volumen</small></div>' +
+            '<div><strong>' + esc(fmtTotalHours(frameInfo.durationMs)) + '</strong><small>Tiempo</small></div>' +
+            '<div><strong>' + fmtInt(frameInfo.reps) + '</strong><small>Reps</small></div>' +
+          '</div>' +
+        '</section>' +
+
+        '<section class="card pad heatmap-card">' +
+          '<div class="mb-12"><h2 class="card-title">Constancia</h2><small class="muted tiny">Últimas 16 semanas de entrenamiento</small></div>' +
+          heatmap.html +
+        '</section>' +
 
         '<section class="card pad chart-card">' +
           '<div class="row-between mb-8"><div><h2 class="card-title">Progreso semanal</h2><small class="muted tiny">Últimas 8 semanas</small></div>' +
@@ -1651,7 +1733,7 @@
           badgesHtml +
         '</section>' +
 
-        '<section class="card pad">' +
+        '<section class="card pad" id="sec-measures">' +
           '<div class="mb-4"><h2 class="card-title">Medidas corporales</h2><small class="muted tiny">Peso, grasa y perímetros</small></div>' +
           bwHtml +
         '</section>' +
@@ -1700,6 +1782,17 @@
         color: ACCENT, height: 190,
         emptyText: metric === 'e1rm' ? 'Aún no hay 1RM estimado: registra peso en este ejercicio' : 'Aún no hay peso registrado en este ejercicio'
       });
+    }
+    if (state.modal && state.modal.type === 'year-review') {
+      const rv = computeYearReview(Number(state.modal.year) || new Date().getFullYear());
+      if (!rv.empty) {
+        const ringEl = document.getElementById('yr-ring');
+        if (ringEl) C.ring(ringEl, rv.activeMonths / 12, { color: ACCENT, height: 172, label: rv.activeMonths + '/12', sub: 'meses activos' });
+        const monthsEl = document.getElementById('yr-months');
+        if (monthsEl) C.bars(monthsEl, rv.months.map(m => ({ label: m.label, value: m.count })), { color: ACCENT, height: 170 });
+        const donutEl = document.getElementById('yr-donut');
+        if (donutEl) C.donut(donutEl, rv.muscles.map(m => ({ label: m.name, value: m.count, color: m.color })), { label: fmtInt(rv.sets), sub: 'series', height: 204 });
+      }
     }
   }
   // ---------- Ajustes ----------
@@ -2615,7 +2708,359 @@
     });
   }
 
-  // ---------- Estadísticas: acciones ----------
+  // ---------- Resumen del año (Year in Review) ----------
+  const YEAR_MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+  const YEAR_MONTH_LETTERS = ['E', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
+  const YEAR_WEEKDAYS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+
+  function yearReviewYears() {
+    const set = {};
+    set[new Date().getFullYear()] = true;
+    data.workouts.forEach(w => { set[new Date(w.startedAt).getFullYear()] = true; });
+    return Object.keys(set).map(Number).sort((a, b) => b - a);
+  }
+  function yearReviewDefaultYear() {
+    const cur = new Date().getFullYear();
+    if (data.workouts.some(w => new Date(w.startedAt).getFullYear() === cur)) return cur;
+    const years = yearReviewYears();
+    for (let i = 0; i < years.length; i++) {
+      const y = years[i];
+      if (y !== cur && data.workouts.some(w => new Date(w.startedAt).getFullYear() === y)) return y;
+    }
+    return cur;
+  }
+  function computeYearReview(year) {
+    const y = Number(year) || new Date().getFullYear();
+    const start = new Date(y, 0, 1, 0, 0, 0, 0).getTime();
+    const end = new Date(y + 1, 0, 1, 0, 0, 0, 0).getTime();
+    const ws = data.workouts.filter(w => w.startedAt >= start && w.startedAt < end).sort((a, b) => a.startedAt - b.startedAt);
+    const out = { year: y, empty: !ws.length, workouts: ws };
+    if (!ws.length) return out;
+    let volumeKg = 0, durationMs = 0, sets = 0, reps = 0;
+    const months = YEAR_MONTH_LETTERS.map((letter, i) => ({ month: i, label: letter, name: YEAR_MONTHS[i], count: 0, volumeKg: 0 }));
+    const weekdays = [0, 0, 0, 0, 0, 0, 0];
+    const days = {};
+    const exMap = {};
+    const muscleMap = {};
+    let heaviest = null, best1rm = null, bestWorkout = null, longest = null;
+    ws.forEach(w => {
+      const d = new Date(w.startedAt);
+      const vol = workoutVolumeKg(w);
+      const dur = workoutDuration(w);
+      const wSets = workoutSetsCount(w);
+      volumeKg += vol; durationMs += dur; sets += wSets;
+      months[d.getMonth()].count++; months[d.getMonth()].volumeKg += vol;
+      weekdays[d.getDay()]++;
+      days[dayKey(w.startedAt)] = true;
+      if (!bestWorkout || vol > bestWorkout.volumeKg) bestWorkout = { id: w.id, name: w.name, volumeKg: vol, sets: wSets, ts: w.startedAt };
+      if (!longest || dur > longest.durationMs) longest = { id: w.id, name: w.name, durationMs: dur, ts: w.startedAt };
+      (w.exercises || []).forEach(ex => {
+        const def = getExercise(ex.exerciseId);
+        const mu = getMuscle(def.muscle);
+        const wsets = workingSets(ex);
+        if (!wsets.length) return;
+        const e = exMap[ex.exerciseId] || (exMap[ex.exerciseId] = { id: ex.exerciseId, name: def.name, muscle: mu, sets: 0, volumeKg: 0, sessions: 0, maxWeight: 0 });
+        e.sessions++;
+        muscleMap[mu.id] = (muscleMap[mu.id] || 0) + wsets.length;
+        wsets.forEach(s => {
+          e.sets++;
+          reps += Number(s.reps) || 0;
+          e.volumeKg += setVolumeKg(s);
+          if (s.weight > e.maxWeight) e.maxWeight = s.weight;
+          if (s.weight > 0 && (!heaviest || s.weight > heaviest.weight || (s.weight === heaviest.weight && s.reps > heaviest.reps))) {
+            heaviest = { weight: s.weight, reps: s.reps, exerciseId: ex.exerciseId, ts: w.startedAt };
+          }
+          const est = e1rm(s.weight, s.reps);
+          if (est > 0 && (!best1rm || est > best1rm.value)) best1rm = { value: est, weight: s.weight, reps: s.reps, exerciseId: ex.exerciseId, ts: w.startedAt };
+        });
+      });
+    });
+    const topExercises = Object.keys(exMap).map(k => exMap[k]).sort((a, b) => b.sets - a.sets || b.sessions - a.sessions || b.volumeKg - a.volumeKg);
+    const muscles = Object.keys(muscleMap).map(id => ({ id: id, name: getMuscle(id).name, color: getMuscle(id).color, count: muscleMap[id] })).sort((a, b) => b.count - a.count);
+    const muscleTotal = muscles.reduce((a, m) => a + m.count, 0);
+    const activeMonths = months.filter(m => m.count > 0).length;
+    const bestMonth = months.reduce((a, b) => b.count > a.count ? b : a, months[0]);
+    const favDayIdx = weekdays.indexOf(Math.max.apply(null, weekdays));
+    const activeDays = Object.keys(days).length;
+    const avgDur = durationMs / ws.length;
+    const now = Date.now();
+    const weeksElapsed = y === new Date().getFullYear() ? Math.max(1, (Math.min(now, end) - start) / (7 * 86400000)) : 52;
+    const avgPerWeek = ws.length / weeksElapsed;
+
+    // Récords personales conquistados durante el año
+    const ascAll = data.workouts.slice().sort((a, b) => a.startedAt - b.startedAt);
+    const prEvents = [];
+    ascAll.forEach((w, i) => {
+      if (w.startedAt < start || w.startedAt >= end) return;
+      computePRsForWorkout(w, ascAll.slice(0, i)).forEach(p => prEvents.push({ exerciseId: p.exerciseId, type: p.type, value: p.value, ts: w.startedAt }));
+    });
+    const prCount = prEvents.length;
+    const seenEx = {};
+    const topPRs = [];
+    prEvents.filter(p => p.type !== 'volume').sort((a, b) => b.ts - a.ts).forEach(p => {
+      if (seenEx[p.exerciseId] || topPRs.length >= 4) return;
+      seenEx[p.exerciseId] = true;
+      topPRs.push({ exercise: getExercise(p.exerciseId).name, label: yearPRLabel(p.type), value: yearPRValue(p) });
+    });
+
+    // Peso corporal dentro del año (registros en kg)
+    const bw = data.bodyweight.filter(b => b.date >= y + '-01-01' && b.date <= y + '-12-31' && Number(b.weight) > 0).sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
+    let bwChange = null, bwKg = 0;
+    if (bw.length) bwKg = Number(bw[bw.length - 1].weight) || 0;
+    if (bw.length >= 2) {
+      const from = Number(bw[0].weight), to = Number(bw[bw.length - 1].weight);
+      bwChange = { from: from, to: to, diff: to - from };
+    }
+
+    return Object.assign(out, {
+      empty: false, volumeKg: volumeKg, durationMs: durationMs, sets: sets, reps: reps,
+      months: months, activeMonths: activeMonths, bestMonth: bestMonth, avgPerWeek: avgPerWeek,
+      favDayIdx: favDayIdx, activeDays: activeDays, avgDur: avgDur,
+      topExercises: topExercises, muscles: muscles, muscleTotal: muscleTotal,
+      heaviest: heaviest, best1rm: best1rm, bestWorkout: bestWorkout, longest: longest,
+      prCount: prCount, topPRs: topPRs, bwChange: bwChange, bwKg: bwKg
+    });
+  }
+  function yearPRLabel(type) {
+    return type === 'weight' ? 'Peso máximo' : type === 'e1rm' ? '1RM estimado' : type === 'volume' ? 'Mejor volumen de sesión' : 'Más repeticiones';
+  }
+  function yearPRValue(p) {
+    if (p.type === 'volume') return fmtVolume(p.value, true, 0);
+    if (p.type === 'reps') return fmtInt(p.value) + ' reps';
+    return fmtWeight(p.value, true, 1);
+  }
+  function yearReviewShareText(rv) {
+    const lines = ['Mi ' + rv.year + ' en Forge', ''];
+    lines.push('· ' + fmtInt(rv.workouts.length) + (rv.workouts.length === 1 ? ' entrenamiento' : ' entrenamientos') + ' en ' + rv.activeDays + (rv.activeDays === 1 ? ' día' : ' días'));
+    lines.push('· ' + fmtVolume(rv.volumeKg, true, 0) + ' de volumen');
+    lines.push('· ' + fmtTotalHours(rv.durationMs) + ' entrenando');
+    lines.push('· ' + fmtInt(rv.sets) + ' series y ' + fmtInt(rv.prCount) + (rv.prCount === 1 ? ' récord personal' : ' récords personales'));
+    if (rv.topExercises.length) lines.push('· Ejercicio estrella: ' + rv.topExercises[0].name);
+    if (rv.muscles.length) lines.push('· Músculo más trabajado: ' + rv.muscles[0].name);
+    lines.push('', 'Hecho con Forge');
+    return lines.join('\n');
+  }
+  function yrRow(label, main, value) {
+    return '<div class="yr-row"><span class="yr-row-l">' + esc(label) + '</span><strong class="yr-row-m">' + esc(main) + '</strong><span class="yr-row-v">' + esc(value) + '</span></div>';
+  }
+  function yearReviewSlides(rv) {
+    const slides = [];
+    const st = (v, l) => '<div class="yr-stat"><strong>' + v + '</strong><span>' + esc(l) + '</span></div>';
+
+    // 1. Portada
+    slides.push('<div class="yr-inner yr-cover">' +
+      '<span class="yr-kicker">' + icon('sparkles', 15) + ' Tu año en Forge</span>' +
+      '<div class="yr-year-giant">' + rv.year + '</div>' +
+      '<p class="yr-lead">Doce meses forjados serie a serie.</p>' +
+      '<div class="yr-triple">' +
+        st(fmtInt(rv.workouts.length), rv.workouts.length === 1 ? 'entrenamiento' : 'entrenamientos') +
+        st(fmtVolume(rv.volumeKg, true, 0), 'de volumen') +
+        st(esc(fmtTotalHours(rv.durationMs)), 'entrenando') +
+      '</div>' +
+      '<div class="yr-swipe">Desliza para ver tu historia ' + icon('right', 14) + '</div>' +
+    '</div>');
+
+    // 2. Constancia
+    slides.push('<div class="yr-inner">' +
+      '<span class="yr-kicker">' + icon('target', 15) + ' Constancia</span>' +
+      '<h2 class="yr-h">' + fmtInt(rv.workouts.length) + (rv.workouts.length === 1 ? ' entrenamiento' : ' entrenamientos') + '</h2>' +
+      '<p class="yr-lead">Entrenaste ' + rv.activeDays + (rv.activeDays === 1 ? ' día' : ' días') + ' en ' + rv.activeMonths + ' de 12 meses.</p>' +
+      '<div class="yr-ring-row">' +
+        '<div class="yr-ring-wrap chart-wrap"><canvas id="yr-ring"></canvas></div>' +
+        '<div class="yr-ring-side">' +
+          st(fmtInt(rv.bestMonth.count), 'en ' + rv.bestMonth.name + ', tu mejor mes') +
+          st(fmtNum(rv.avgPerWeek, 1), 'entrenos por semana') +
+          st(fmtInt(rv.activeDays), 'días activos') +
+        '</div>' +
+      '</div>' +
+      '<div class="yr-chart-wrap chart-wrap"><canvas id="yr-months"></canvas></div>' +
+      '<p class="yr-caption">Entrenamientos por mes</p>' +
+    '</div>');
+
+    // 3. Volumen
+    let volRows = yrRow('Sesión más fuerte', rv.bestWorkout.name, fmtVolume(rv.bestWorkout.volumeKg, true, 0));
+    if (rv.heaviest) volRows += yrRow('Serie más pesada', getExercise(rv.heaviest.exerciseId).name, fmtWeight(rv.heaviest.weight, true, 1) + ' × ' + rv.heaviest.reps);
+    if (rv.best1rm) volRows += yrRow('Mejor 1RM estimado', getExercise(rv.best1rm.exerciseId).name, fmtWeight(rv.best1rm.value, true, 1));
+    volRows += yrRow('Media por sesión', 'Volumen', fmtVolume(rv.volumeKg / rv.workouts.length, true, 0));
+    slides.push('<div class="yr-inner">' +
+      '<span class="yr-kicker">' + icon('zap', 15) + ' Fuerza acumulada</span>' +
+      '<h2 class="yr-giant-num">' + fmtVolume(rv.volumeKg, false, 0) + ' <small>' + unit() + '</small></h2>' +
+      '<p class="yr-lead">Volumen total levantado: peso × repeticiones de cada serie de trabajo.</p>' +
+      '<div class="yr-list">' + volRows + '</div>' +
+    '</div>');
+
+    // 4. Tiempo
+    slides.push('<div class="yr-inner">' +
+      '<span class="yr-kicker">' + icon('clock', 15) + ' Tiempo bien invertido</span>' +
+      '<h2 class="yr-giant-num">' + esc(fmtTotalHours(rv.durationMs)) + '</h2>' +
+      '<p class="yr-lead">Entrenando durante ' + rv.year + '.</p>' +
+      '<div class="yr-grid2">' +
+        st(esc(fmtDurationLong(rv.longest.durationMs)), 'sesión más larga · ' + rv.longest.name) +
+        st(esc(fmtDuration(rv.avgDur)), 'duración media') +
+        st(esc(cap(YEAR_WEEKDAYS[rv.favDayIdx])), 'tu día favorito') +
+        st(fmtInt(rv.sets), 'series completadas') +
+      '</div>' +
+    '</div>');
+
+    // 5. Ejercicio estrella
+    if (rv.topExercises.length) {
+      const top = rv.topExercises[0];
+      const podium = rv.topExercises.slice(0, 5).map((e, i) =>
+        '<div class="yr-rank"><span class="yr-rank-n">' + (i + 1) + '</span><i class="muscle-dot sm" style="background:' + e.muscle.color + '"></i>' +
+        '<span class="yr-rank-main"><strong>' + esc(e.name) + '</strong><small>' + esc(e.muscle.name) + ' · ' + e.sessions + (e.sessions === 1 ? ' sesión' : ' sesiones') + '</small></span>' +
+        '<span class="yr-rank-val">' + e.sets + ' series</span></div>').join('');
+      slides.push('<div class="yr-inner">' +
+        '<span class="yr-kicker">' + icon('medal', 15) + ' Tu ejercicio estrella</span>' +
+        '<h2 class="yr-h yr-ex-name">' + esc(top.name) + '</h2>' +
+        '<span class="tag yr-muscle-tag" style="color:' + top.muscle.color + ';background:' + hexToRgba(top.muscle.color, 0.14) + '">' + esc(top.muscle.name) + '</span>' +
+        '<p class="yr-lead">Lo trabajaste en ' + top.sessions + (top.sessions === 1 ? ' sesión' : ' sesiones') + ' con ' + top.sets + ' series y ' + fmtVolume(top.volumeKg, true, 0) + ' de volumen.</p>' +
+        '<div class="yr-ranks">' + podium + '</div>' +
+      '</div>');
+    }
+
+    // 6. Músculos
+    const mTotal = rv.muscleTotal || 1;
+    const legend = rv.muscles.slice(0, 5).map(m =>
+      '<div class="yr-legend-row"><i class="muscle-dot sm" style="background:' + m.color + '"></i><span class="yr-legend-name">' + esc(m.name) + '</span>' +
+      '<span class="yr-legend-pct">' + Math.round((m.count / mTotal) * 100) + '%</span><span class="yr-legend-count">' + m.count + ' series</span></div>').join('');
+    slides.push('<div class="yr-inner">' +
+      '<span class="yr-kicker">' + icon('chart', 15) + ' Reparto muscular</span>' +
+      '<h2 class="yr-h">Dónde pusiste el foco</h2>' +
+      '<div class="yr-donut-wrap chart-wrap"><canvas id="yr-donut"></canvas></div>' +
+      '<div class="yr-legend">' + legend + '</div>' +
+      '<p class="yr-caption">' + fmtInt(rv.sets) + ' series de trabajo en total</p>' +
+    '</div>');
+
+    // 7. Récords
+    const prRows = rv.topPRs.length
+      ? '<div class="yr-ranks">' + rv.topPRs.map((p, i) =>
+          '<div class="yr-rank"><span class="yr-rank-n">' + (i + 1) + '</span><span class="yr-rank-main"><strong>' + esc(p.exercise) + '</strong><small>' + esc(p.label) + '</small></span><span class="yr-rank-val">' + esc(p.value) + '</span></div>').join('') + '</div>'
+      : '<p class="yr-lead">Cada serie de ' + rv.year + ' pone la base para tus próximos récords.</p>';
+    const bwRow = rv.bwChange
+      ? '<div class="yr-list yr-bw-row">' + yrRow('Peso corporal', fmtWeight(rv.bwChange.from, true, 1) + ' → ' + fmtWeight(rv.bwChange.to, true, 1), (rv.bwChange.diff > 0 ? '+' : '') + fmtWeight(rv.bwChange.diff, true, 1)) + '</div>'
+      : '';
+    slides.push('<div class="yr-inner">' +
+      '<span class="yr-kicker">' + icon('trophy', 15) + ' Récords personales</span>' +
+      '<h2 class="yr-giant-num">' + fmtInt(rv.prCount) + ' <small>' + (rv.prCount === 1 ? 'récord' : 'récords') + '</small></h2>' +
+      '<p class="yr-lead">Marcas personales superadas durante ' + rv.year + '.</p>' +
+      prRows + bwRow +
+    '</div>');
+
+    // 8. Cierre
+    slides.push('<div class="yr-inner">' +
+      '<span class="yr-kicker">' + icon('sparkles', 15) + ' Cierre</span>' +
+      '<h2 class="yr-h">Un ' + rv.year + ' más fuerte</h2>' +
+      '<p class="yr-lead">Tu año en cifras, de un vistazo.</p>' +
+      '<div class="yr-grid2">' +
+        st(fmtInt(rv.workouts.length), 'entrenamientos') +
+        st(fmtVolume(rv.volumeKg, true, 0), 'de volumen') +
+        st(esc(fmtTotalHours(rv.durationMs)), 'entrenando') +
+        st(fmtInt(rv.sets), 'series de trabajo') +
+        st(fmtInt(rv.reps), 'repeticiones') +
+        st(fmtInt(rv.activeDays), 'días activos') +
+        st(esc(rv.topExercises.length ? rv.topExercises[0].name : '—'), 'ejercicio estrella') +
+        st(esc(cap(YEAR_WEEKDAYS[rv.favDayIdx] || '—')), 'día favorito') +
+      '</div>' +
+      '<div class="yr-actions">' +
+        '<button class="btn btn-primary btn-block" type="button" data-action="share-year-review">' + icon('share', 17) + ' Compartir resumen</button>' +
+        '<button class="btn btn-outline btn-block mt-8" type="button" data-action="close-modal">Volver a mis entrenos</button>' +
+      '</div>' +
+    '</div>');
+
+    return slides;
+  }
+  function yearReviewModalHtml(m) {
+    const years = yearReviewYears();
+    let year = Number(m.year) || yearReviewDefaultYear();
+    if (years.indexOf(year) === -1) year = years[0];
+    const idx = years.indexOf(year);
+    const older = idx < years.length - 1 ? years[idx + 1] : null;
+    const newer = idx > 0 ? years[idx - 1] : null;
+    const rv = computeYearReview(year);
+    const top = '<div class="yr-top">' +
+      '<button class="icon-btn subtle" type="button" data-action="close-modal" aria-label="Cerrar">' + icon('x', 22) + '</button>' +
+      '<div class="yr-years">' +
+        '<button class="yr-nav" type="button" data-action="yr-year" data-year="' + (older || '') + '"' + (older ? '' : ' disabled') + ' aria-label="Año anterior">' + icon('back', 18) + '</button>' +
+        '<span class="yr-resumen">Resumen <strong>' + year + '</strong></span>' +
+        '<button class="yr-nav" type="button" data-action="yr-year" data-year="' + (newer || '') + '"' + (newer ? '' : ' disabled') + ' aria-label="Año siguiente">' + icon('right', 18) + '</button>' +
+      '</div>' +
+      (rv.empty ? '<span class="yr-top-sp"></span>' : '<button class="icon-btn subtle" type="button" data-action="share-year-review" aria-label="Compartir resumen">' + icon('share', 20) + '</button>') +
+    '</div>';
+    if (rv.empty) {
+      return top + '<div class="yr-empty">' +
+        '<div class="yr-empty-ic">' + icon('sparkles', 30) + '</div>' +
+        '<h2>Sin entrenamientos en ' + year + '</h2>' +
+        '<p class="muted small-text">Cuando termines tu primer entreno de ' + year + ', aquí tendrás tu resumen anual con volumen, récords y tu ejercicio estrella.</p>' +
+        '<button class="btn btn-primary btn-sm" type="button" data-action="close-modal">Volver</button>' +
+        (years.length > 1 ? '<p class="muted tiny">Usa las flechas de arriba para ver otro año.</p>' : '') +
+      '</div>';
+    }
+    const slides = yearReviewSlides(rv);
+    const dots = slides.map((_, i) => '<button class="yr-dot' + (i === 0 ? ' active' : '') + '" type="button" data-action="yr-goto" data-idx="' + i + '" aria-label="Diapositiva ' + (i + 1) + ' de ' + slides.length + '"></button>').join('');
+    return top + '<div class="yr-progress">' + dots + '</div>' +
+      '<div class="yr-deck" id="yr-deck">' + slides.map((s, i) => '<section class="yr-slide yr-s' + (i + 1) + '" data-yr-slide="' + i + '">' + s + '</section>').join('') + '</div>';
+  }
+  function attachYearScroll() {
+    const deck = document.getElementById('yr-deck');
+    if (!deck || deck.dataset.bound) return;
+    deck.dataset.bound = '1';
+    let raf = null;
+    const updateDots = () => {
+      const w = deck.clientWidth || 1;
+      const cur = Math.max(0, Math.min(deck.children.length - 1, Math.round(deck.scrollLeft / w)));
+      $$('.yr-dot').forEach((d, i) => { d.classList.toggle('active', i === cur); d.classList.toggle('done', i < cur); });
+    };
+    deck.addEventListener('scroll', () => {
+      if (raf) return;
+      raf = requestAnimationFrame(() => { raf = null; updateDots(); });
+    }, { passive: true });
+  }
+
+  // ---------- Estadísticas: rangos, constancia y acciones ----------
+  function statsFrameTotals(frame) {
+    let since = 0;
+    if (frame === '12w') since = startOfWeek(new Date()).getTime() - 11 * 7 * 86400000;
+    else if (frame === 'year') since = new Date(new Date().getFullYear(), 0, 1).getTime();
+    let count = 0, volumeKg = 0, durationMs = 0, reps = 0, sets = 0;
+    data.workouts.forEach(w => {
+      if (w.startedAt < since) return;
+      count++; volumeKg += workoutVolumeKg(w); durationMs += workoutDuration(w); reps += workoutReps(w); sets += workoutSetsCount(w);
+    });
+    return { count: count, volumeKg: volumeKg, durationMs: durationMs, reps: reps, sets: sets };
+  }
+  function activityHeatmapHtml() {
+    const weeks = 16;
+    const today = new Date(); today.setHours(23, 59, 59, 999);
+    const todayEnd = today.getTime();
+    const wkStart = startOfWeek(new Date());
+    const oldest = new Date(wkStart); oldest.setDate(wkStart.getDate() - (weeks - 1) * 7);
+    const map = {};
+    let maxVol = 0;
+    data.workouts.forEach(w => {
+      const k = dayKey(w.startedAt); const e = map[k] || (map[k] = { n: 0, vol: 0 });
+      e.n++; e.vol += workoutVolumeKg(w);
+      if (e.vol > maxVol) maxVol = e.vol;
+    });
+    let cells = '', active = 0;
+    for (let wk = 0; wk < weeks; wk++) {
+      for (let d = 0; d < 7; d++) {
+        const day = new Date(oldest); day.setDate(oldest.getDate() + wk * 7 + d);
+        const ts = day.getTime();
+        if (ts > todayEnd) { cells += '<span class="hm-cell future"></span>'; continue; }
+        const k = dayKey(ts); const hit = map[k];
+        if (!hit) { cells += '<span class="hm-cell l0" title="' + esc(fmtDayShort(ts)) + ' · sin entrenos"></span>'; continue; }
+        active++;
+        const lvl = Math.max(1, Math.min(4, Math.ceil((hit.vol / Math.max(1, maxVol)) * 4)));
+        cells += '<span class="hm-cell l' + lvl + '" title="' + esc(fmtDayShort(ts) + ' · ' + hit.n + (hit.n === 1 ? ' entreno' : ' entrenos') + ' · ' + fmtVolume(hit.vol, true, 0)) + '"></span>';
+      }
+    }
+    return {
+      active: active,
+      html: '<div class="heatmap">' + cells + '</div>' +
+        '<div class="heatmap-foot"><span>' + active + (active === 1 ? ' día activo' : ' días activos') + ' en las últimas ' + weeks + ' semanas</span>' +
+        '<span class="heatmap-legend">Menos <i class="l0"></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i> Más</span></div>'
+    };
+  }
   function setStatsWeeklyMetric(m) { state.statsWeeklyMetric = m === 'workouts' ? 'workouts' : 'volume'; render(); }
   function setStatsExerciseMetric(m) { state.statsExerciseMetric = m === 'maxWeight' ? 'maxWeight' : 'e1rm'; render(); }
   function setExChartMetric(m) { state.exChartMetric = m === 'maxWeight' ? 'maxWeight' : 'e1rm'; render(); }
@@ -2824,13 +3269,16 @@
       const w = data.workouts.find(x => x.id === m.workoutId);
       if (!w) return null;
       const prs = m.prs || [];
+      const sumMuscles = workoutMuscles(w).slice(0, 5);
       return {
         cls: 'sheet-scroll',
         html: '<div class="summary-hero"><div class="summary-check">' + icon('check', 30) + '</div><h2>¡Entrenamiento completado!</h2>' +
           '<p>' + esc(w.name) + ' · ' + esc(fmtDateMed(w.startedAt)) + ', ' + fmtTime(w.startedAt) + '</p></div>' +
-          '<div class="summary-stats"><div><small>Duración</small><strong>' + esc(fmtDurationLong(workoutDuration(w))) + '</strong></div>' +
+          '<div class="summary-stats four"><div><small>Duración</small><strong>' + esc(fmtDurationLong(workoutDuration(w))) + '</strong></div>' +
           '<div><small>Volumen</small><strong>' + fmtVolume(workoutVolumeKg(w), true, 0) + '</strong></div>' +
-          '<div><small>Series</small><strong>' + workoutSetsCount(w) + '</strong></div></div>' +
+          '<div><small>Series</small><strong>' + workoutSetsCount(w) + '</strong></div>' +
+          '<div><small>Reps</small><strong>' + fmtInt(workoutReps(w)) + '</strong></div></div>' +
+          (sumMuscles.length ? '<div class="summary-muscles">' + sumMuscles.map(x => '<span class="tag" style="color:' + x.color + ';background:' + hexToRgba(x.color, 0.13) + '">' + esc(x.name) + ' · ' + x.count + '</span>').join('') + '</div>' : '') +
           (prs.length
             ? '<div class="pr-box"><div class="pr-title">' + icon('trophy', 16) + ' Nuevos récords</div>' + prs.map(pr =>
                 '<div class="pr-row"><strong>' + esc(getExercise(pr.exerciseId).name) + '</strong><span>' + prLabel(pr) + '</span></div>').join('') + '</div>'
@@ -2897,6 +3345,7 @@
       const tags = meta.muscles.map(x => '<span class="tag" style="color:' + x.color + ';background:' + hexToRgba(x.color, 0.12) + '">' + esc(x.name) + '</span>').join('');
       const folder = r.folderId ? folderById(r.folderId) : null;
       const sub = (folder ? folder.title + ' · ' : '') + r.exercises.length + ' ejercicios · ' + meta.totalSets + ' series' + (r.hevyId ? ' · Hevy' : '');
+      const estMin = Math.max(5, Math.round((meta.totalSets * ((Number(data.settings.restSeconds) || 90) + 45)) / 60));
       let lastSs = null;
       const exRows = r.exercises.map((re, i) => {
         const ex = getExercise(re.exerciseId); const mu = getMuscle(ex.muscle);
@@ -2917,6 +3366,11 @@
         html: sheetHeader(r.name, sub) +
           '<div class="sheet-body">' +
             (tags ? '<div class="chips mb-12">' + tags + '</div>' : '') +
+            '<div class="routine-meta">' +
+              '<div><small>Ejercicios</small><strong>' + r.exercises.length + '</strong></div>' +
+              '<div><small>Series totales</small><strong>' + meta.totalSets + '</strong></div>' +
+              '<div><small>Duración est.</small><strong>~' + estMin + ' min</strong></div>' +
+            '</div>' +
             (r.notes ? '<div class="ex-note routine-note mb-12">' + icon('note', 13) + '<span>' + esc(r.notes) + '</span></div>' : '') +
             '<div class="detail-list">' + exRows + '</div>' +
           '</div>' +
@@ -3059,6 +3513,9 @@
             '<label class="field-label mt-12" for="custom-equipment">Equipamiento</label><select class="text-input select-input" id="custom-equipment">' + EQUIPMENT.map(x => '<option value="' + esc(x) + '">' + esc(x) + '</option>').join('') + '</select>' +
           '</div><div class="sheet-footer"><div class="btn-row"><button class="btn btn-outline" type="button" data-action="custom-cancel">Cancelar</button><button class="btn btn-primary" type="submit">Crear ejercicio</button></div></div></form>'
       };
+    }
+    if (m.type === 'year-review') {
+      return { cls: 'sheet-full yr-sheet', html: yearReviewModalHtml(m) };
     }
     if (m.type === 'install') {
       return {
@@ -3399,6 +3856,36 @@
     'ex-chart-metric': el => { const metric = el.dataset.metric; state.exChartMetric = metric === 'maxWeight' ? 'maxWeight' : 'e1rm'; render(); },
     'stats-weekly-metric': el => { const metric = el.dataset.metric; state.statsWeeklyMetric = metric === 'workouts' ? 'workouts' : 'volume'; render(); },
     'stats-ex-metric': el => { const metric = el.dataset.metric; state.statsExerciseMetric = metric === 'maxWeight' ? 'maxWeight' : 'e1rm'; render(); },
+    'stats-frame': el => { const f = el.dataset.frame; state.statsFrame = f === '12w' || f === 'year' ? f : 'all'; render(); },
+    'open-year-review': el => { state.modal = { type: 'year-review', year: Number(el.dataset.year) || yearReviewDefaultYear() }; render(); },
+    'yr-year': el => {
+      if (!el.dataset.year || !state.modal || state.modal.type !== 'year-review') return;
+      state.modal = { type: 'year-review', year: Number(el.dataset.year) };
+      render();
+    },
+    'yr-goto': el => {
+      const deck = document.getElementById('yr-deck');
+      if (!deck) return;
+      const idx = Number(el.dataset.idx) || 0;
+      if (deck.scrollTo) deck.scrollTo({ left: deck.clientWidth * idx, behavior: 'smooth' });
+      else deck.scrollLeft = deck.clientWidth * idx;
+    },
+    'share-year-review': () => {
+      if (!state.modal || state.modal.type !== 'year-review') return;
+      const rv = computeYearReview(Number(state.modal.year) || new Date().getFullYear());
+      if (rv.empty) return;
+      shareText('Resumen ' + rv.year + ' en Forge', yearReviewShareText(rv));
+    },
+    'dash-measures': () => {
+      if (state.tab !== 'stats') { state.tab = 'stats'; render(); }
+      const el = document.getElementById('sec-measures');
+      if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    },
+    'dash-stats': () => {
+      if (state.tab !== 'stats') { state.tab = 'stats'; render(); }
+      const el = document.getElementById('sec-stats');
+      if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    },
     'set-unit': el => setUnit(el.dataset.unit),
     'toggle-setting': el => toggleSetting(el.dataset.key),
     'set-rest': el => setRest(el.dataset.sec),

@@ -268,5 +268,83 @@
     return 'rgba(' + r + ',' + g + ',' + b + ',' + a + ')';
   }
 
-  window.ForgeCharts = { line, bars };
+  const BOLD = '800 29px -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", sans-serif';
+
+  // Anillo de progreso con valor central (0..1). Para resúmenes tipo historia.
+  function ring(canvas, ratio, opts) {
+    if (!canvas) return;
+    opts = opts || {};
+    const color = opts.color || '#C9F73A';
+    const height = opts.height || 168;
+    const { ctx, w, h } = setup(canvas, height);
+    const cx = w / 2, cy = h / 2;
+    const thickness = opts.thickness || 13;
+    const r = Math.max(8, Math.min(w, h) / 2 - thickness / 2 - 6);
+    ctx.lineWidth = thickness;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+    ctx.stroke();
+    const p = Math.max(0, Math.min(1, Number(ratio) || 0));
+    if (p > 0.001) {
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + p * Math.PI * 2);
+      ctx.strokeStyle = color;
+      ctx.stroke();
+    }
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = opts.ink || '#F5F5F7';
+    ctx.font = opts.font || BOLD;
+    ctx.fillText(String(opts.label == null ? Math.round(p * 100) + '%' : opts.label), cx, cy - (opts.sub ? 9 : 0));
+    if (opts.sub) {
+      ctx.font = FONT;
+      ctx.fillStyle = MUTED;
+      ctx.fillText(String(opts.sub), cx, cy + 17);
+    }
+  }
+
+  // Dona por categorías (reparto muscular, etc.). segments: [{ label, value, color }]
+  function donut(canvas, segments, opts) {
+    if (!canvas) return;
+    opts = opts || {};
+    const height = opts.height || 196;
+    const { ctx, w, h } = setup(canvas, height);
+    const items = (segments || []).filter(s => s && Number(s.value) > 0);
+    if (!items.length) {
+      empty(ctx, w, h, opts.emptyText || 'Sin datos aún');
+      return;
+    }
+    const total = items.reduce((a, s) => a + Number(s.value), 0);
+    const cx = w / 2, cy = h / 2;
+    const thickness = opts.thickness || Math.max(20, Math.min(30, Math.min(w, h) * 0.17));
+    const r = Math.max(8, Math.min(w, h) / 2 - thickness / 2 - 4);
+    const gap = items.length > 1 ? 0.03 : 0;
+    let a0 = -Math.PI / 2;
+    items.forEach(s => {
+      const sweep = (Number(s.value) / total) * Math.PI * 2;
+      const a1 = a0 + sweep;
+      ctx.beginPath();
+      if (sweep > gap * 2 + 0.02) ctx.arc(cx, cy, r, a0 + gap, a1 - gap);
+      else ctx.arc(cx, cy, r, a0, a1);
+      ctx.strokeStyle = s.color || color;
+      ctx.lineWidth = thickness;
+      ctx.lineCap = 'butt';
+      ctx.stroke();
+      a0 = a1;
+    });
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#F5F5F7';
+    ctx.font = opts.font || '800 26px -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif';
+    ctx.fillText(String(opts.label != null ? opts.label : total), cx, cy - (opts.sub ? 9 : 0));
+    if (opts.sub) {
+      ctx.font = FONT;
+      ctx.fillStyle = MUTED;
+      ctx.fillText(String(opts.sub), cx, cy + 15);
+    }
+  }
+
+  window.ForgeCharts = { line, bars, ring, donut };
 })();

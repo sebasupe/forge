@@ -1,6 +1,6 @@
-# Forge — entrenamiento de fuerza, todo desbloqueado (Edición Fundador 1.1.3)
+# Forge — entrenamiento de fuerza, todo desbloqueado (Edición Fundador 2.0.0)
 
-Forge es una app web progresiva (PWA) original para registrar entrenamientos de fuerza: rutinas con carpetas, entrenamiento en curso con superseries, RPE y temporizador de descanso, historial editable, progreso con gráficas, mapas musculares, medidas corporales completas, récords con medallas anuales, calculadoras y biblioteca de ejercicios. Sincroniza tus datos de **Hevy** sin clave API (puente desde hevy.com o CSV) o de forma automática y en vivo con la API oficial. Interfaz en español, tema oscuro y acento lima. No está afiliada a Hevy; usa únicamente la API de tu cuenta o los archivos que tú exportas.
+Forge es una app web progresiva (PWA) original para registrar entrenamientos de fuerza: rutinas con carpetas, entrenamiento en curso con superseries, RPE y temporizador de descanso, historial editable, progreso con gráficas, mapas musculares, medidas corporales completas, récords con medallas anuales, **Resumen del año** estilo historia, calculadoras y biblioteca de ejercicios. Sincroniza tus datos de **Hevy** sin clave API (puente desde hevy.com o CSV) o de forma automática y en vivo con la API oficial. Interfaz en español, tema oscuro y acento lima. No está afiliada a Hevy; usa únicamente la API de tu cuenta o los archivos que tú exportas.
 
 Todas las funciones están incluidas y desbloqueadas de forma permanente: sin cuenta, sin suscripción, sin anuncios y sin caducidad. Los datos viven en tu iPhone y la app funciona sin conexión.
 
@@ -83,15 +83,16 @@ Sigue disponible para quien tenga clave API. Se configura en **Ajustes → Hevy 
 
 ## Funciones
 
-- **Inicio** — saludo, entreno vacío, rutinas fijadas, entrenos recientes, banner de entreno en curso y accesos rápidos (ejercicios, medidas).
-- **Rutinas** — crear, editar y eliminar; **carpetas** con filtros (las de Hevy se gestionan desde Hevy); notas por rutina y por ejercicio; **superseries**; compartir como texto; 4 rutinas de ejemplo.
+- **Inicio** — saludo, entreno vacío, rutinas fijadas, entrenos recientes, banner de entreno en curso, accesos rápidos (ejercicios, medidas) y **banner del Resumen del año**.
+- **Rutinas** — crear, editar y eliminar; **carpetas** con filtros (las de Hevy se gestionan desde Hevy); notas por rutina y por ejercicio; **superseries**; duración estimada y series totales en el detalle; compartir como texto; 4 rutinas de ejemplo.
 - **Entrenamiento activo** — cronómetro, peso, repeticiones y **RPE** por serie, tipos de serie (normal, calentamiento, fallo, dropset), **superseries** agrupadas visualmente, **notas fijadas por ejercicio**, notas de sesión y descripción del entreno, heredar pesos, menú de ejercicio, minimizar y descartar.
 - **Descanso automático** — cuenta atrás configurable, +15 s, saltar, vibración y sonido.
-- **Resumen** — duración, volumen, series, récords personales, repetición del entreno.
+- **Resumen** — duración, volumen, series, repeticiones, músculos trabajados, récords personales y repetición del entreno.
 - **Historial** — calendario mensual, filtro por día, detalle completo con RPE, duración/distancia y superseries, **editar entrenamientos pasados**, compartir, repetir y eliminar.
-- **Progreso** — estadísticas, gráfica semanal, **mapa muscular** con series por grupo (7/30/90 días), progresión por ejercicio, récords, **medallas anuales de PR** y **medidas corporales** (peso, grasa, masa magra y 14 perímetros) con gráfica por medida.
+- **Progreso** — cabecera de perfil (nombre, desde cuándo entrenas, totales y racha), panel con accesos a **Calendario, Ejercicios, Medidas y Estadísticas**, banner del **Resumen del año**, totales de siempre, estadísticas por rango (**12 semanas / año / todo**), **mapa de constancia** de 16 semanas, gráfica semanal, **mapa muscular** con series por grupo (7/30/90 días), progresión por ejercicio, récords, **medallas anuales de PR** y **medidas corporales** (peso, grasa, masa magra y 14 perímetros) con gráfica por medida.
+- **Resumen del año** — historia deslizable por años (portada, constancia con anillo de meses activos y barras por mes, volumen y marcas de fuerza, tiempo y día favorito, ejercicio estrella con podio, reparto muscular en dona, récords personales con cambio de peso corporal y cierre con 8 cifras); se abre desde Inicio o Progreso y se comparte como texto.
 - **Calculadoras** — **1RM estimado** (Epley con tabla de porcentajes), **discos de la barra** (discos por lado y sobrante) y **calentamiento** (series de aproximación).
-- **Biblioteca** — catálogo ampliado (129 ejercicios) con búsqueda en español e inglés, pasos, consejos, historial, récords y ejercicios personalizados.
+- **Biblioteca** — catálogo ampliado (221 ejercicios) con búsqueda en español e inglés, pasos, consejos, historial, récords y ejercicios personalizados.
 - **Ajustes** — perfil, unidades kg/lb, descanso, **Hevy** (puente sin clave, pegar de Hevy, importar CSV, y clave API opcional con sincronización en vivo), **calculadoras**, datos de ejemplo, respaldo JSON y borrado.
 
 ### Límites conocidos
@@ -114,13 +115,13 @@ Sigue disponible para quien tenga clave API. Se configura en **Ajustes → Hevy 
 forge/
 ├─ index.html              Armazón con meta iOS/PWA y arranque
 ├─ manifest.webmanifest    Instalación, iconos, colores
-├─ sw.js                   Service worker v3: red primero, caché de respaldo
+├─ sw.js                   Service worker v4: red primero, caché de respaldo
 ├─ version.json            Versión publicada para la autoactualización
 ├─ styles.css              Hoja de estilos (móvil primero, tema oscuro)
 ├─ icons/                  Iconos 192/512/maskable/180 y favicon
 └─ js/
    ├─ exercises.js         Catálogo de ejercicios, músculos y material
-   ├─ charts.js            Gráficas en canvas (línea y barras)
+   ├─ charts.js            Gráficas en canvas (línea, barras, anillo de progreso y dona)
    ├─ hevy.js              Cliente de la API de Hevy, sync en vivo e importación CSV
    └─ app.js               Lógica, vistas y manejo de eventos
 ```
@@ -130,7 +131,7 @@ Rutas relativas en todo el proyecto: el mismo contenido funciona en la raíz de 
 ## Solución de problemas
 
 - **No sale «Añadir a pantalla de inicio» en iOS**: usa Safari, espera a que cargue del todo y comprueba que la URL es `https://`.
-- **La app no se actualiza tras publicar cambios**: el service worker v3 carga red primero y `version.json` fuerza la recarga si hay versión nueva; si vienes de una versión vieja, ciérrala desde el selector de apps y ábrela una segunda vez. En la PWA instalada la caché de Safari puede tardar unos minutos de GitHub Pages (`max-age=600`) en ver el archivo nuevo.
+- **La app no se actualiza tras publicar cambios**: el service worker v4 carga red primero y `version.json` fuerza la recarga si hay versión nueva; si vienes de una versión vieja, ciérrala desde el selector de apps y ábrela una segunda vez. En la PWA instalada la caché de Safari puede tardar unos minutos de GitHub Pages (`max-age=600`) en ver el archivo nuevo.
 - **El marcador no hace nada en Safari**: comprueba que lo guardaste en Marcadores (no en la barra de direcciones), que abriste `hevy.com` con la sesión iniciada y que tocas el marcador **dentro de la página de hevy.com**, no en la pantalla de Inicio ni en una pestaña nueva. La versión 1.1.3 muestra un panel de diagnóstico si estás en otra web o si no ve cookies de sesión.
 - **El marcador dice «sesion caducada» o «Tu sesion de hevy.com caduco»**: recarga hevy.com, inicia sesión y toca otra vez el marcador.
 - **Pegar de Hevy no lee el portapapeles**: Safari pide permiso al pegar; acepta el aviso. Si lo bloquea, se abre el cuadro «Pegar de Hevy» para pegar el texto a mano y pulsar **Importar y reemplazar**.

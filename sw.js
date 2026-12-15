@@ -1,7 +1,7 @@
 // language: JavaScript, file: sw.js, target: Forge PWA service worker
 // Estrategia v3: red primero con caída a caché (offline). Así cada apertura con internet
 // recibe la última versión publicada al instante; sin conexión se sirve la copia en caché.
-const VERSION = 'forge-v3';
+const VERSION = 'forge-v4';
 
 // Rutas relativas a la ubicación del propio sw.js, así funciona en cualquier subcarpeta (GitHub Pages, Netlify…).
 const SHELL = [
