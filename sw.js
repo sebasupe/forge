@@ -1,5 +1,5 @@
 // language: JavaScript, file: sw.js, target: Forge PWA service worker (cache-first + revalidación en segundo plano)
-const VERSION = 'forge-v1';
+const VERSION = 'forge-v2';
 
 // Rutas relativas a la ubicación del propio sw.js, así funciona en cualquier subcarpeta (GitHub Pages, Netlify…).
 const SHELL = [
@@ -9,6 +9,7 @@ const SHELL = [
   './manifest.webmanifest',
   './js/exercises.js',
   './js/charts.js',
+  './js/hevy.js',
   './js/app.js',
   './icons/icon-192.png',
   './icons/icon-512.png',
