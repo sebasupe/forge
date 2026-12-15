@@ -1,4 +1,4 @@
-# Forge — entrenamiento de fuerza, todo desbloqueado (Edición Fundador 1.1.2)
+# Forge — entrenamiento de fuerza, todo desbloqueado (Edición Fundador 1.1.3)
 
 Forge es una app web progresiva (PWA) original para registrar entrenamientos de fuerza: rutinas con carpetas, entrenamiento en curso con superseries, RPE y temporizador de descanso, historial editable, progreso con gráficas, mapas musculares, medidas corporales completas, récords con medallas anuales, calculadoras y biblioteca de ejercicios. Sincroniza tus datos de **Hevy** sin clave API (puente desde hevy.com o CSV) o de forma automática y en vivo con la API oficial. Interfaz en español, tema oscuro y acento lima. No está afiliada a Hevy; usa únicamente la API de tu cuenta o los archivos que tú exportas.
 
@@ -59,9 +59,10 @@ No caduca ni pide pagos. Cómo llegan las versiones nuevas:
 El camino gratuito usa la sesión que ya tienes abierta en **hevy.com** desde Safari (no funciona dentro de la PWA: Safari y la app instalada tienen almacenamiento separado).
 
 1. En Forge: **Ajustes → Hevy → Copiar marcador**.
-2. En **Safari**, abre `https://hevy.com` con tu cuenta iniciada. Toca **Compartir → Añadir marcador** en cualquier página, entra en **Marcadores**, edita ese marcador y pega el código copiado como URL.
-3. Estando en hevy.com, toca el marcador en **Marcadores**. El marcador lee tu sesión, descarga todos tus entrenamientos y abre un panel con el CSV; pulsa **Copiar todo**.
-4. Vuelve a Forge → **Ajustes → Hevy → Pegar de Hevy**. Forge lee el portapapeles, detecta si son entrenos o medidas e importa con **reemplazo**: borra los entrenos y medidas que vinieron antes de Hevy y conserva los que creaste tú en Forge. Si Safari pide permiso o bloquea el portapapeles, se abre un cuadro para pegar el texto a mano.
+2. Abre la app **Safari** (no el navegador interno de Forge) y entra en `https://hevy.com` con tu cuenta iniciada. En hevy.com toca **Compartir → Añadir marcador** y guárdalo como «Forge Hevy».
+3. Abre **Marcadores**, edita «Forge Hevy» y pega el código copiado como URL (debe empezar por `javascript:`).
+4. **Estando en la página de hevy.com** (viendo tu cuenta, no en la pantalla de Inicio de Safari), abre **Marcadores** y toca «Forge Hevy». El marcador lee tu sesión (cookies `auth2.0-token` o `access-token`), descarga todos tus entrenamientos y abre un panel con el CSV; pulsa **Copiar todo**. Si no encuentra sesión, el panel te dice en qué web estás y qué cookies ve.
+5. Vuelve a Forge → **Ajustes → Hevy → Pegar de Hevy**. Forge lee el portapapeles, detecta si son entrenos o medidas e importa con **reemplazo**: borra los entrenos y medidas que vinieron antes de Hevy y conserva los que creaste tú en Forge. Si Safari pide permiso o bloquea el portapapeles, se abre un cuadro para pegar el texto a mano.
 
 Detalles del puente:
 
@@ -130,7 +131,8 @@ Rutas relativas en todo el proyecto: el mismo contenido funciona en la raíz de 
 
 - **No sale «Añadir a pantalla de inicio» en iOS**: usa Safari, espera a que cargue del todo y comprueba que la URL es `https://`.
 - **La app no se actualiza tras publicar cambios**: el service worker v3 carga red primero y `version.json` fuerza la recarga si hay versión nueva; si vienes de una versión vieja, ciérrala desde el selector de apps y ábrela una segunda vez. En la PWA instalada la caché de Safari puede tardar unos minutos de GitHub Pages (`max-age=600`) en ver el archivo nuevo.
-- **El marcador no hace nada en Safari**: comprueba que lo guardaste en Marcadores (no en la barra de direcciones), que abriste `hevy.com` con la sesión iniciada y que tocas el marcador dentro de hevy.com. Si dice «sesion caducada», recarga hevy.com, inicia sesión y toca otra vez el marcador.
+- **El marcador no hace nada en Safari**: comprueba que lo guardaste en Marcadores (no en la barra de direcciones), que abriste `hevy.com` con la sesión iniciada y que tocas el marcador **dentro de la página de hevy.com**, no en la pantalla de Inicio ni en una pestaña nueva. La versión 1.1.3 muestra un panel de diagnóstico si estás en otra web o si no ve cookies de sesión.
+- **El marcador dice «sesion caducada» o «Tu sesion de hevy.com caduco»**: recarga hevy.com, inicia sesión y toca otra vez el marcador.
 - **Pegar de Hevy no lee el portapapeles**: Safari pide permiso al pegar; acepta el aviso. Si lo bloquea, se abre el cuadro «Pegar de Hevy» para pegar el texto a mano y pulsar **Importar y reemplazar**.
 - **Las medidas no llegan con el marcador**: la web de Hevy no las expone; expórtalas desde la app de Hevy y usa **Importar CSV**.
 - **La clave de Hevy da error 401**: copia de nuevo la clave desde `https://hevy.com/settings?developer`; requiere Hevy Pro.

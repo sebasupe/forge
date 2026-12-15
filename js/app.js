@@ -5,7 +5,7 @@
   const LS_KEY = 'forge_data_v1';
   const KG_PER_LB = 0.45359237;
   const ACCENT = '#C9F73A';
-  const APP_VERSION = '1.1.2';
+  const APP_VERSION = '1.1.3';
   const MUSCLES = window.FORGE_MUSCLES;
   const MUSCLE_MAP = {};
   MUSCLES.forEach(m => { MUSCLE_MAP[m.id] = m; });
@@ -1758,13 +1758,14 @@
           '<div class="install-head"><span class="qt-ic accent">' + icon('sync', 19) + '</span><div><strong>Sincronizar con Hevy</strong><small>' + (hevyKey() ? 'Sincronización en vivo activa con tu clave API.' : 'Sin clave API: usa el puente gratuito del marcador o importa los CSV de Hevy.') + '</small></div></div>' +
           '<div class="section-mini mt-12 mb-6">Sin clave · puente desde hevy.com</div>' +
           '<ol class="hevy-steps">' +
-            '<li><strong>Copia el marcador</strong> con el botón de abajo.</li>' +
-            '<li>En <strong>Safari</strong> abre <strong>hevy.com</strong> con tu sesión iniciada y guarda una página cualquiera en Marcadores (Compartir → Añadir marcador).</li>' +
-            '<li>En Marcadores, edita ese marcador y pega el código copiado en la URL.</li>' +
-            '<li>En hevy.com toca el marcador → «Copiar todo». Vuelve a Forge y toca <strong>Pegar de Hevy</strong>.</li>' +
+            '<li>Toca <strong>Copiar marcador</strong> abajo.</li>' +
+            '<li>Abre la app <strong>Safari</strong> (no el botón de abrir de aquí) y entra en <strong>hevy.com</strong>; ya verás tu cuenta.</li>' +
+            '<li>En hevy.com toca <strong>Compartir → Añadir marcador</strong> y guárdalo como «Forge Hevy».</li>' +
+            '<li>Abre <strong>Marcadores</strong>, edita «Forge Hevy» y pega el código copiado en la URL. Listo.</li>' +
+            '<li><strong>Estando en la página de hevy.com</strong> (viendo tu cuenta, no en Inicio), abre Marcadores y toca «Forge Hevy». Arriba sale el panel: pulsa <strong>Copiar todo</strong>.</li>' +
+            '<li>Vuelve a Forge y toca <strong>Pegar de Hevy</strong>. La próxima vez solo necesitas este paso y el anterior.</li>' +
           '</ol>' +
-          '<div class="form-row mt-10"><button class="btn btn-outline btn-sm grow" type="button" data-action="hevy-copy-bookmarklet">' + icon('share', 15) + ' Copiar marcador</button>' +
-          '<a class="btn btn-outline btn-sm grow" href="https://hevy.com/" target="_blank" rel="noopener">' + icon('right', 15) + ' Abrir hevy.com</a></div>' +
+          '<button class="btn btn-outline btn-sm btn-block mt-10" type="button" data-action="hevy-copy-bookmarklet">' + icon('share', 15) + ' Copiar marcador</button>' +
           '<div class="btn-row mt-10"><button class="btn btn-primary grow" type="button" data-action="hevy-paste">' + icon('download', 16) + ' Pegar de Hevy</button>' +
           '<button class="btn btn-outline grow" type="button" data-action="hevy-import-files">' + icon('upload', 16) + ' Importar CSV</button></div>' +
           '<div class="hevy-status" id="hevy-free-status">' + hevyFreeStatusHtml() + '</div>' +
