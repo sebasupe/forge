@@ -5,6 +5,7 @@
   const LS_KEY = 'forge_data_v1';
   const KG_PER_LB = 0.45359237;
   const ACCENT = '#C9F73A';
+  const APP_VERSION = '1.1.2';
   const MUSCLES = window.FORGE_MUSCLES;
   const MUSCLE_MAP = {};
   MUSCLES.forEach(m => { MUSCLE_MAP[m.id] = m; });
@@ -1754,8 +1755,28 @@
 
         '<div class="group-label">Hevy</div>' +
         '<div class="card pad hevy-card">' +
-          '<div class="install-head"><span class="qt-ic accent">' + icon('sync', 19) + '</span><div><strong>Sincronización en vivo con Hevy</strong><small>' + (hevyKey() ? 'Tus entrenos, rutinas, carpetas y medidas se actualizan solos mientras Forge esté abierta.' : 'Pega tu clave API de Hevy Pro y tus datos llegarán automáticamente a Forge.') + '</small></div></div>' +
-          '<label class="field-label mt-12" for="hevy-key-input">Clave API de Hevy</label>' +
+          '<div class="install-head"><span class="qt-ic accent">' + icon('sync', 19) + '</span><div><strong>Sincronizar con Hevy</strong><small>' + (hevyKey() ? 'Sincronización en vivo activa con tu clave API.' : 'Sin clave API: usa el puente gratuito del marcador o importa los CSV de Hevy.') + '</small></div></div>' +
+          '<div class="section-mini mt-12 mb-6">Sin clave · puente desde hevy.com</div>' +
+          '<ol class="hevy-steps">' +
+            '<li><strong>Copia el marcador</strong> con el botón de abajo.</li>' +
+            '<li>En <strong>Safari</strong> abre <strong>hevy.com</strong> con tu sesión iniciada y guarda una página cualquiera en Marcadores (Compartir → Añadir marcador).</li>' +
+            '<li>En Marcadores, edita ese marcador y pega el código copiado en la URL.</li>' +
+            '<li>En hevy.com toca el marcador → «Copiar todo». Vuelve a Forge y toca <strong>Pegar de Hevy</strong>.</li>' +
+          '</ol>' +
+          '<div class="form-row mt-10"><button class="btn btn-outline btn-sm grow" type="button" data-action="hevy-copy-bookmarklet">' + icon('share', 15) + ' Copiar marcador</button>' +
+          '<a class="btn btn-outline btn-sm grow" href="https://hevy.com/" target="_blank" rel="noopener">' + icon('right', 15) + ' Abrir hevy.com</a></div>' +
+          '<div class="btn-row mt-10"><button class="btn btn-primary grow" type="button" data-action="hevy-paste">' + icon('download', 16) + ' Pegar de Hevy</button>' +
+          '<button class="btn btn-outline grow" type="button" data-action="hevy-import-files">' + icon('upload', 16) + ' Importar CSV</button></div>' +
+          '<div class="hevy-status" id="hevy-free-status">' + hevyFreeStatusHtml() + '</div>' +
+          '<p class="muted tiny mt-8">Cada puente reemplaza los entrenos y medidas que vinieron de Hevy; lo que hayas creado tú en Forge se conserva. Nada se sube a servidores: el marcador lee tu sesión de hevy.com y Forge pega el texto en tu iPhone.</p>' +
+          '<details class="hevy-help mt-8"><summary>¿Prefieres exportar desde la app de Hevy?</summary>' +
+            '<p class="muted tiny mt-6">En la app de Hevy: Perfil → Ajustes → Exportar e importar datos → Exportar entrenamientos y Exportar medidas. Guarda los CSV en Archivos y pulsa «Importar CSV». Es el único camino para las medidas corporales.</p>' +
+            '<div class="form-row mt-8"><button class="btn btn-outline btn-sm grow" type="button" data-action="hevy-import-workouts">' + icon('upload', 15) + ' Entrenamientos</button>' +
+            '<button class="btn btn-outline btn-sm grow" type="button" data-action="hevy-import-measurements">' + icon('upload', 15) + ' Medidas</button></div>' +
+          '</details>' +
+
+          '<div class="section-mini mt-12 mb-6">Con clave API de Hevy Pro (opcional)</div>' +
+          '<label class="field-label" for="hevy-key-input">Clave API de Hevy</label>' +
           '<input class="text-input" id="hevy-key-input" type="password" placeholder="Pega aquí tu clave (hevy.com/settings?developer)" value="' + esc(st.hevy.apiKey || '') + '" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">' +
           '<div class="btn-row mt-10"><button class="btn btn-primary" type="button" data-action="hevy-save">' + icon('check', 16) + ' Guardar y sincronizar</button>' +
           '<button class="btn btn-outline" type="button" data-action="hevy-test">' + icon('sync', 16) + ' Probar</button></div>' +
@@ -1764,12 +1785,9 @@
           '<button class="btn btn-outline btn-block mt-8" type="button" data-action="hevy-sync"' + (state.hevyBusy ? ' disabled' : '') + '>' + icon('sync', 16) + ' ' + (state.hevyBusy ? esc(loadPhaseLabel(state.hevyPhase)) : 'Sincronizar ahora') + '</button>' +
           '<div class="hevy-status" id="hevy-status">' + hevyStatusHtml() + '</div>' +
           '<a class="link-btn hevy-link" href="https://hevy.com/settings?developer" target="_blank" rel="noopener">Obtener mi clave API en Hevy →</a>' +
-          '<div class="section-mini mt-12 mb-6">¿Sin clave? Importa los CSV de Hevy</div>' +
-          '<div class="form-row"><button class="btn btn-outline btn-sm grow" type="button" data-action="hevy-import-workouts">' + icon('upload', 15) + ' Entrenamientos</button>' +
-          '<button class="btn btn-outline btn-sm grow" type="button" data-action="hevy-import-measurements">' + icon('upload', 15) + ' Medidas</button></div>' +
-          '<p class="muted tiny mt-8">Hevy → Perfil → Ajustes → Exportar y importar datos. El archivo se lee en tu dispositivo; nada se sube a ningún servidor.</p>' +
           (hevyKey() ? '<button class="link-btn danger mt-8" type="button" data-action="hevy-clear">Quitar clave y desactivar la sincronización</button>' : '') +
         '</div>' +
+        '<input type="file" id="hevy-files" accept=".csv,text/csv,text/plain" multiple hidden>' +
         '<input type="file" id="hevy-workouts-file" accept=".csv,text/csv" hidden>' +
         '<input type="file" id="hevy-measurements-file" accept=".csv,text/csv" hidden>' +
 
@@ -1796,7 +1814,7 @@
 
         '<div class="about">' +
           brandMark(42) +
-          '<strong>Forge 1.1.0</strong>' +
+          '<strong>Forge ' + APP_VERSION + '</strong>' +
           '<span class="pill accent">Edición Fundador</span>' +
           '<p>Todas las funciones están desbloqueadas para siempre. Sin cuentas, sin suscripciones y sin anuncios. Tus datos viven solo en este dispositivo; si conectas Hevy, se copian aquí directamente desde tu cuenta de Hevy.</p>' +
         '</div>' +
@@ -1832,9 +1850,123 @@
     if (h < 24) return 'hace ' + h + ' h';
     return fmtDateMed(ts);
   }
+  function hevyFreeStatusHtml() {
+    const fl = data.settings.hevy && data.settings.hevy.freeLast;
+    if (!fl || !fl.at) return '<span class="hs-dot"></span>Sin importaciones todavía. La primera vez añade el marcador; después son dos toques.';
+    const bits = [];
+    if (fl.workouts) bits.push(fl.workouts + (fl.workouts === 1 ? ' entreno' : ' entrenos'));
+    if (fl.measurements) bits.push(fl.measurements + (fl.measurements === 1 ? ' medida' : ' medidas'));
+    return '<span class="hs-dot ok"></span>Última importación ' + esc(relTimeShort(fl.at)) + (bits.length ? ' · ' + bits.join(', ') : '') + (fl.removed ? ' · ' + fl.removed + ' antiguos reemplazados' : '');
+  }
+  function refreshHevyFreeStatusDom() {
+    const el = document.getElementById('hevy-free-status');
+    if (el && (state.screen && state.screen.name === 'settings')) el.innerHTML = hevyFreeStatusHtml();
+  }
+  function importHevyPayload(text) {
+    const H = window.ForgeHevy;
+    if (!H) throw new Error('La importación no está disponible');
+    const kind = H.detectCsvKind(text);
+    if (kind === 'workouts') return { kind: kind, res: H.importWorkoutsCsv(text, { replace: true }) };
+    if (kind === 'measurements') return { kind: kind, res: H.importMeasurementsCsv(text, { replace: true }) };
+    throw new Error('El texto no parece un CSV de Hevy (ni entrenos ni medidas)');
+  }
+  function finishHevyFreeImport(parts, errors) {
+    let workouts = 0, measurements = 0, removed = 0, sets = 0, added = 0, updated = 0, rows = 0;
+    parts.forEach(p => {
+      if (p.kind === 'workouts') {
+        added += p.res.added || 0; updated += p.res.updated || 0; sets += p.res.sets || 0;
+        workouts += (p.res.added || 0) + (p.res.updated || 0); removed += p.res.removed || 0;
+      } else {
+        rows += p.res.rows || 0; measurements += p.res.rows || 0; removed += p.res.removed || 0;
+      }
+    });
+    data.settings.hevy.freeLast = { at: Date.now(), workouts: workouts, measurements: measurements, removed: removed, files: parts.length };
+    saveData(true);
+    render();
+    const bits = [];
+    if (workouts) bits.push('Hevy: ' + added + ' nuevos, ' + updated + ' actualizados' + (sets ? ' · ' + sets + ' series' : ''));
+    if (measurements) bits.push('Medidas: ' + rows + (rows === 1 ? ' registro' : ' registros'));
+    if (removed) bits.push(removed + ' antiguos reemplazados');
+    if (errors && errors.length) bits.push(errors[0]);
+    toast(bits.join(' · ') || 'Importación terminada');
+  }
+  function mergeCsvTexts(list) {
+    const first = String(list[0] || '').replace(/^\uFEFF/, '');
+    let nl = first.search(/\r?\n/);
+    if (nl < 0) return first;
+    const head = first.slice(0, nl).trim();
+    const step = first[nl] === '\r' && first[nl + 1] === '\n' ? 2 : 1;
+    let out = first.slice(0, nl + step);
+    for (let i = 1; i < list.length; i++) {
+      const t = String(list[i] || '').replace(/^\uFEFF/, '');
+      nl = t.search(/\r?\n/);
+      if (nl < 0) continue;
+      if (t.slice(0, nl).trim() !== head) throw new Error('Los CSV tienen columnas distintas');
+      const st = t[nl] === '\r' && t[nl + 1] === '\n' ? 2 : 1;
+      out += t.slice(nl + st);
+      if (!/\n$/.test(out)) out += '\n';
+    }
+    return out;
+  }
+  function readTextFile(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('No se pudo leer ' + (file && file.name ? file.name : 'el archivo')));
+      reader.onload = () => resolve({ name: (file && file.name) || 'archivo.csv', text: String(reader.result || '') });
+      reader.readAsText(file);
+    });
+  }
+  function handleHevyFiles(fileList) {
+    if (!window.ForgeHevy) { toast('La importación no está disponible'); return; }
+    const files = Array.prototype.slice.call(fileList || []);
+    if (!files.length) return;
+    Promise.all(files.map(readTextFile)).then(items => {
+      const wTexts = [], mTexts = [], errors = [], parts = [];
+      items.forEach(it => {
+        try {
+          const kind = window.ForgeHevy.detectCsvKind(it.text);
+          if (kind === 'workouts') wTexts.push(it.text);
+          else if (kind === 'measurements') mTexts.push(it.text);
+          else errors.push(it.name + ': no parece un CSV de Hevy');
+        } catch (e) { errors.push(it.name + ': ' + ((e && e.message) || 'error al leer')); }
+      });
+      try {
+        if (wTexts.length) parts.push({ kind: 'workouts', res: window.ForgeHevy.importWorkoutsCsv(wTexts.length === 1 ? wTexts[0] : mergeCsvTexts(wTexts), { replace: true }) });
+        if (mTexts.length) parts.push({ kind: 'measurements', res: window.ForgeHevy.importMeasurementsCsv(mTexts.length === 1 ? mTexts[0] : mergeCsvTexts(mTexts), { replace: true }) });
+      } catch (e) { errors.push((e && e.message) || 'No se pudo importar'); }
+      if (parts.length) finishHevyFreeImport(parts, errors);
+      else { toast(errors[0] || 'No se pudo importar'); render(); }
+    }).catch(err => { toast((err && err.message) || 'No se pudo leer el archivo'); });
+  }
+  function hevyPasteFromClipboard() {
+    if (!window.ForgeHevy) { toast('La importación no está disponible'); return; }
+    const openPaste = () => { state.modal = { type: 'pastehevy' }; render(); };
+    const use = text => {
+      if (!String(text || '').trim()) { openPaste(); return; }
+      try {
+        const part = importHevyPayload(text);
+        state.modal = null;
+        finishHevyFreeImport([part], null);
+      } catch (err) {
+        toast((err && err.message) || 'No se pudo importar el texto');
+        openPaste();
+      }
+    };
+    if (navigator.clipboard && navigator.clipboard.readText) {
+      navigator.clipboard.readText().then(use).catch(openPaste);
+    } else openPaste();
+  }
+  function copyHevyBookmarklet() {
+    if (!window.ForgeHevy) return;
+    const code = window.ForgeHevy.bookmarklet();
+    const fallback = () => { state.modal = { type: 'copytext', title: 'Marcador para hevy.com', text: code }; render(); };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(code).then(() => toast('Marcador copiado. Pégalo como URL de un marcador en Safari.')).catch(fallback);
+    } else fallback();
+  }
   function hevyStatusHtml() {
     const h = data.settings.hevy || {};
-    if (!hevyKey()) return '<span class="hs-dot"></span>Sin clave: la sincronización automática está apagada.';
+    if (!hevyKey()) return '<span class="hs-dot"></span>Sin clave API: la sincronización en vivo está apagada.';
     if (state.hevyBusy) return '<span class="hs-dot busy"></span>' + esc(loadPhaseLabel(state.hevyPhase));
     if (h.lastError && (!h.lastSyncAt || (h.lastError.at || 0) > h.lastSyncAt)) return '<span class="hs-dot err"></span>' + esc(h.lastError.message || 'Error al sincronizar');
     if (h.lastSyncAt) {
@@ -1926,25 +2058,7 @@
   }
   function handleHevyCsvFile(kind, file) {
     if (!file) return;
-    if (!window.ForgeHevy) { toast('La importación no está disponible'); return; }
-    const reader = new FileReader();
-    reader.onerror = () => toast('No se pudo leer el archivo');
-    reader.onload = () => {
-      try {
-        const text = String(reader.result || '');
-        if (kind === 'measurements') {
-          const res = window.ForgeHevy.importMeasurementsCsv(text);
-          toast('Medidas importadas: ' + res.rows);
-        } else {
-          const res = window.ForgeHevy.importWorkoutsCsv(text);
-          toast('Entrenos importados: ' + res.added + ' nuevos, ' + res.updated + ' actualizados');
-        }
-        render();
-      } catch (err) {
-        toast((err && err.message) || 'No se pudo importar el CSV');
-      }
-    };
-    reader.readAsText(file);
+    handleHevyFiles([file]);
   }
   function syncFinished(res, err) {
     state.hevyBusy = false;
@@ -2687,6 +2801,24 @@
           '<div class="btn-row pad-x mt-16"><button class="btn btn-outline" type="button" data-action="close-modal">Cancelar</button><button class="btn btn-primary" type="submit">' + esc(m.confirmLabel || 'Guardar') + '</button></div></form>'
       };
     }
+    if (m.type === 'copytext') {
+      return {
+        cls: 'sheet-small',
+        html: sheetHeader(m.title || 'Copiar', 'Selecciona todo y copia', 'close-modal') +
+          '<div class="pad-x"><p class="muted tiny">Mantén pulsado el texto, elige «Seleccionar todo» y luego «Copiar». Después pégalo como URL del marcador en Safari.</p>' +
+          '<textarea class="text-input textarea-input mt-8" id="copytext-area" rows="6" readonly>' + esc(m.text || '') + '</textarea></div>' +
+          '<div class="btn-row pad-x mt-16"><button class="btn btn-outline" type="button" data-action="close-modal">Cerrar</button><button class="btn btn-primary" type="button" data-action="copytext-copy">Copiar</button></div>'
+      };
+    }
+    if (m.type === 'pastehevy') {
+      return {
+        cls: 'sheet-small',
+        html: sheetHeader('Pegar de Hevy', 'Reemplaza los datos que vinieron de Hevy', 'close-modal') +
+          '<div class="pad-x"><p class="muted tiny">En Safari abre hevy.com con tu sesión, toca el marcador de Forge, pulsa «Copiar todo» y pega aquí el texto.</p>' +
+          '<textarea class="text-input textarea-input mt-8" id="pastehevy-area" rows="7" placeholder="Pega aquí lo copiado desde Hevy" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea></div>' +
+          '<div class="btn-row pad-x mt-16"><button class="btn btn-outline" type="button" data-action="close-modal">Cancelar</button><button class="btn btn-primary" type="button" data-action="hevy-paste-import">Importar y reemplazar</button></div>'
+      };
+    }
     if (m.type === 'summary') {
       const w = data.workouts.find(x => x.id === m.workoutId);
       if (!w) return null;
@@ -3130,6 +3262,31 @@
     'hevy-sync': () => hevySyncNow(),
     'hevy-clear': () => hevyClearKey(),
     'toggle-hevy-auto': () => toggleHevyAuto(),
+    'hevy-paste': () => hevyPasteFromClipboard(),
+    'hevy-import-files': () => { const el = document.getElementById('hevy-files'); if (el) { el.value = ''; el.click(); } },
+    'hevy-copy-bookmarklet': () => copyHevyBookmarklet(),
+    'copytext-copy': () => {
+      const ta = document.getElementById('copytext-area');
+      if (!ta) return;
+      let ok = false;
+      try { ta.focus(); ta.select(); ta.setSelectionRange(0, ta.value.length); ok = document.execCommand('copy'); } catch (e) { ok = false; }
+      if (ok) { toast('Copiado'); return; }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(ta.value).then(() => toast('Copiado')).catch(() => toast('Mantén pulsado el texto para copiarlo'));
+      } else toast('Mantén pulsado el texto para copiarlo');
+    },
+    'hevy-paste-import': () => {
+      const ta = document.getElementById('pastehevy-area');
+      const text = ta ? ta.value : '';
+      if (!String(text).trim()) { toast('Pega primero lo copiado desde Hevy'); return; }
+      try {
+        const part = importHevyPayload(text);
+        state.modal = null;
+        finishHevyFreeImport([part], null);
+      } catch (err) {
+        toast((err && err.message) || 'No se pudo importar el texto');
+      }
+    },
     'hevy-import-workouts': () => { const el = document.getElementById('hevy-workouts-file'); if (el) { el.value = ''; el.click(); } },
     'hevy-import-measurements': () => { const el = document.getElementById('hevy-measurements-file'); if (el) { el.value = ''; el.click(); } },
     'open-tools': () => { state.screen = { name: 'tools' }; state.modal = null; render(); },
@@ -3372,6 +3529,12 @@
       render();
       return;
     }
+    if (t.id === 'hevy-files') {
+      const files = t.files ? Array.prototype.slice.call(t.files) : [];
+      t.value = '';
+      if (files.length) handleHevyFiles(files);
+      return;
+    }
     if (t.id === 'hevy-workouts-file' || t.id === 'hevy-measurements-file') {
       const file = t.files && t.files[0];
       t.value = '';
@@ -3467,6 +3630,34 @@
       setTimeout(() => { window.ForgeHevy.kick(); }, 900);
     }
 
+    // Actualización automática: compara version.json (sin caché) con la versión cargada y, si hay
+    // una nueva, borra cachés y service workers viejos y recarga. El service worker v3 ya sirve
+    // red primero, así que además cada apertura con internet recibe la última versión publicada.
+    let updateChecking = false;
+    const checkForAppUpdate = reg => {
+      if (updateChecking) return;
+      updateChecking = true;
+      const finish = () => { updateChecking = false; };
+      if (reg && reg.update) { try { reg.update().catch(() => {}); } catch (e) { /* nada */ } }
+      fetch('./version.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => {
+        const v = j && String(j.v || '').trim();
+        if (!v || v === APP_VERSION) { finish(); return; }
+        const flag = 'forge_force_update_' + v;
+        let tries = 0;
+        try { tries = Number(localStorage.getItem(flag) || 0); } catch (e) { /* nada */ }
+        if (tries >= 2) { finish(); return; }
+        try { localStorage.setItem(flag, String(tries + 1)); } catch (e) { /* nada */ }
+        const cleanup = [];
+        if ('serviceWorker' in navigator && navigator.serviceWorker.getRegistrations) {
+          cleanup.push(navigator.serviceWorker.getRegistrations().then(rs => Promise.all(rs.map(r => r.unregister().catch(() => false)))).catch(() => null));
+        }
+        if (window.caches && window.caches.keys) {
+          cleanup.push(window.caches.keys().then(ks => Promise.all(ks.map(k => window.caches.delete(k).catch(() => false)))).catch(() => null));
+        }
+        Promise.all(cleanup).then(() => { finish(); location.reload(); });
+      }).catch(finish);
+    };
+
     // Service worker (solo en contextos seguros: https o localhost)
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
       let reloadedForSw = false;
@@ -3480,12 +3671,20 @@
         location.reload();
       });
       const registerSW = () => {
-        navigator.serviceWorker.register('./sw.js').then(reg => {
-          if (reg && reg.update) reg.update().catch(() => {});
+        navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(reg => {
+          if (reg && reg.waiting) { try { reg.waiting.postMessage('SKIP_WAITING'); } catch (e) { /* nada */ } }
+          const check = () => checkForAppUpdate(reg);
+          check();
+          setInterval(check, 5 * 60 * 1000);
+          document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
+          window.addEventListener('pageshow', check);
+          window.addEventListener('online', check);
         }).catch(err => console.warn('Service worker no registrado:', err));
       };
       if (document.readyState === 'complete') registerSW();
       else window.addEventListener('load', registerSW);
+    } else {
+      setInterval(() => checkForAppUpdate(null), 5 * 60 * 1000);
     }
   }
 

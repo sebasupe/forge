@@ -344,6 +344,45 @@
   }
   function intOrNull(v) { const n = numOrNull(v); return n == null ? null : Math.round(n); }
   function isoToTs(iso) { const t = Date.parse(iso); return isFinite(t) ? t : null; }
+  const MONTHS_EN = { jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11 };
+  // Fechas del export de Hevy: ISO, «2026-07-15 09:52», «15 Jul 2026, 09:52», «Jul 15, 2026, 9:52 AM», «15/07/2026 09:52»…
+  function parseHevyDate(raw) {
+    const s = String(raw == null ? '' : raw).trim();
+    if (!s) return null;
+    let m = /^(\d{1,2})\s+([A-Za-z]{3,})\.?\s+(\d{4})(?:[,\s]+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/.exec(s);
+    if (m) {
+      const mo = MONTHS_EN[m[2].slice(0, 3).toLowerCase()];
+      if (mo != null) {
+        const d = new Date(Number(m[3]), mo, Number(m[1]), Number(m[4] || 0), Number(m[5] || 0), Number(m[6] || 0));
+        if (isFinite(d.getTime())) return d.getTime();
+      }
+    }
+    // Formato del export web de Hevy en inglés: «Jul 15, 2026, 9:52 AM».
+    m = /^([A-Za-z]{3,})\.?\s+(\d{1,2}),?\s+(\d{4})(?:[,\s]+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*([AaPp][Mm])?)?/.exec(s);
+    if (m) {
+      const mo = MONTHS_EN[m[1].slice(0, 3).toLowerCase()];
+      if (mo != null) {
+        let hr = Number(m[4] || 0);
+        const ap = m[7] ? m[7].toLowerCase() : '';
+        if (ap === 'pm' && hr < 12) hr += 12;
+        if (ap === 'am' && hr === 12) hr = 0;
+        const d = new Date(Number(m[3]), mo, Number(m[2]), hr, Number(m[5] || 0), Number(m[6] || 0));
+        if (isFinite(d.getTime())) return d.getTime();
+      }
+    }
+    m = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?:[ T,]+(\d{1,2}):(\d{2})(?::(\d{2}))?)?$/.exec(s);
+    if (m) {
+      const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4] || 0), Number(m[5] || 0), Number(m[6] || 0));
+      if (isFinite(d.getTime())) return d.getTime();
+    }
+    m = /^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})(?:[,\s]+(\d{1,2}):(\d{2})(?::(\d{2}))?)?$/.exec(s);
+    if (m) {
+      const d = new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]), Number(m[4] || 0), Number(m[5] || 0), Number(m[6] || 0));
+      if (isFinite(d.getTime())) return d.getTime();
+    }
+    const t = Date.parse(s);
+    return isFinite(t) ? t : null;
+  }
   function mapSetType(t) {
     if (t === 'warmup') return 'warmup';
     if (t === 'failure') return 'failure';
@@ -1010,9 +1049,16 @@
     return '';
   }
 
-  function importWorkoutsCsv(text) {
+  function importWorkoutsCsv(text, opts) {
+    opts = opts || {};
     const app = bridge();
     const data = app.getData();
+    let removed = 0;
+    if (opts.replace) {
+      const before = data.workouts.length;
+      data.workouts = data.workouts.filter(w => !(w.hevyId || w.source === 'hevy' || w.source === 'csv' || w.csvKey));
+      removed = before - data.workouts.length;
+    }
     const parsed = parseCsv(text);
     const recs = parsed.records;
     if (!recs.length) throw apiError('csv', 'El CSV no tiene filas de entrenamientos.');
@@ -1057,8 +1103,8 @@
     let added = 0, updated = 0, setCount = 0;
     groups.forEach(g => {
       if (!g.exercises.length) return;
-      const startedAt = isoToTs(g.start) || Date.now();
-      let finishedAt = isoToTs(g.end);
+      const startedAt = parseHevyDate(g.start) || Date.now();
+      let finishedAt = parseHevyDate(g.end);
       if (finishedAt == null || finishedAt < startedAt) finishedAt = startedAt + 3600000;
       const ck = 'csv_' + shortHash(g.key);
       const exercises = g.exercises.filter(e => e.sets.length).map(e => ({
@@ -1081,7 +1127,7 @@
     });
     data.workouts.sort((a, b) => b.startedAt - a.startedAt);
     app.commit();
-    return { workouts: groups.length, added: added, updated: updated, sets: setCount };
+    return { workouts: groups.length, added: added, updated: updated, sets: setCount, removed: removed };
   }
 
   const MEASURE_COL_ALIASES = {
@@ -1102,6 +1148,12 @@
     right_thigh_cm: 'rightThigh', right_thigh: 'rightThigh', thigh_right: 'rightThigh', right_quad_cm: 'rightThigh',
     left_calf_cm: 'leftCalf', left_calf: 'leftCalf', calf_left: 'leftCalf',
     right_calf_cm: 'rightCalf', right_calf: 'rightCalf', calf_right: 'rightCalf',
+    // Export de medidas en pulgadas (Hevy usa sufijo _in cuando la unidad es imperial).
+    neck_in: 'neck', neck_inches: 'neck', shoulder_in: 'shoulder', shoulders_in: 'shoulder', chest_in: 'chest',
+    left_bicep_in: 'leftBicep', left_biceps_in: 'leftBicep', right_bicep_in: 'rightBicep', right_biceps_in: 'rightBicep',
+    left_forearm_in: 'leftForearm', right_forearm_in: 'rightForearm',
+    abdomen_in: 'abdomen', waist_in: 'waist', hips_in: 'hips', hip_in: 'hips',
+    left_thigh_in: 'leftThigh', right_thigh_in: 'rightThigh', left_calf_in: 'leftCalf', right_calf_in: 'rightCalf',
     date: 'date', fecha: 'date'
   };
 
@@ -1111,15 +1163,22 @@
     if (m) return m[1] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[3]).slice(-2);
     m = /^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})/.exec(s);
     if (m) return m[3] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2);
-    const t = Date.parse(s);
-    if (isFinite(t)) { const d = new Date(t); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+    const t = parseHevyDate(s);
+    if (t != null) { const d = new Date(t); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
     return null;
   }
 
-  function importMeasurementsCsv(text) {
+  function importMeasurementsCsv(text, opts) {
+    opts = opts || {};
     const app = bridge();
     const data = app.getData();
     if (!Array.isArray(data.bodyweight)) data.bodyweight = [];
+    let removed = 0;
+    if (opts.replace) {
+      const before = data.bodyweight.length;
+      data.bodyweight = data.bodyweight.filter(b => !(b.hevy || b.source === 'hevy' || b.source === 'csv'));
+      removed = before - data.bodyweight.length;
+    }
     const parsed = parseCsv(text);
     if (!parsed.records.length) throw apiError('csv', 'El CSV de medidas no tiene filas.');
     let n = 0;
@@ -1130,7 +1189,7 @@
       const date = normalizeDateLoose(cols.date.raw);
       if (!date) return;
       let entry = data.bodyweight.find(b => b.date === date);
-      if (!entry) { entry = { id: uidSafe('bw'), date: date, weight: 0 }; data.bodyweight.push(entry); }
+      if (!entry) { entry = { id: uidSafe('bw'), date: date, weight: 0, source: 'csv' }; data.bodyweight.push(entry); }
       let touched = false;
       Object.keys(cols).forEach(prop => {
         if (prop === 'date') return;
@@ -1151,9 +1210,22 @@
     data.bodyweight = data.bodyweight.filter(b => b.weight > 0 || MEASURE_FIELDS.some(p => b[p[1]] != null));
     data.bodyweight.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
     app.commit();
-    return { rows: n };
+    return { rows: n, removed: removed };
   }
   function uidSafe(prefix) { return (prefix || 'id') + '_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+
+  // Marcador para hevy.com: lee la sesión abierta en el navegador, descarga todos los entrenos
+  // con la API web interna de Hevy y los deja en un panel para copiarlos; Forge los pega y reemplaza.
+  const BOOKMARKLET_CODE = String.raw`(async()=>{const B='https://api.hevyapp.com/',H={'Content-Type':'application/json','x-api-key':'shelobs_hevy_web','Hevy-Platform':'web'};let t=null;try{const m=document.cookie.match(/(?:^|;\s*)auth2\.0-token=([^;]+)/);if(m){let v=m[1];for(let i=0;i<2;i++){try{v=decodeURIComponent(v)}catch(e){}try{t=JSON.parse(v);if(typeof t==='string'){v=t;t=null}else break}catch(e){t=null}}}if(t&&t.access_token&&typeof t.expires_at==='string')t.expires_at=t.expires_at}catch(e){t=null}if(!t||!t.access_token){alert('Abre hevy.com con tu sesion iniciada y toca otra vez el marcador.');return}const sav=()=>{try{document.cookie='auth2.0-token='+encodeURIComponent(JSON.stringify(t))+'; path=/; max-age=315360000; SameSite=Lax'}catch(e){}};const ref=async()=>{const r=await fetch(B+'auth/refresh_token',{method:'POST',headers:Object.assign({},H,{Authorization:'Bearer '+t.access_token,'x-client-time':String(Date.now()/1000)}),body:JSON.stringify({refresh_token:t.refresh_token})});if(!r.ok)throw new Error('sesion caducada ('+r.status+')');const j=await r.json();t={access_token:j.access_token,refresh_token:j.refresh_token||t.refresh_token,expires_at:j.expires_at};sav()};const api=async(p,o)=>{o=o||{};for(let k=0;k<2;k++){const r=await fetch(B+p,{method:o.method||'GET',headers:Object.assign({},H,{Authorization:'Bearer '+t.access_token,'x-client-time':String(Date.now()/1000)})});if(r.status===401&&k===0){await ref();continue}if(!r.ok)throw new Error(p+' error '+r.status);return r.json()}};if(!t.expires_at||new Date(t.expires_at).valueOf()<Date.now()+60000){try{await ref()}catch(e){}}try{const j0=await api('workout_count'),total=j0.workout_count||0;if(!total){alert('Hevy aun no tiene entrenamientos.');return}let all=[],from=0,g=0;while(all.length<total&&g++<400){const b=await api('workouts_batch/'+from);if(!Array.isArray(b)||!b.length)break;all=all.concat(b);const last=b[b.length-1];if(!last||last.index==null)break;from=last.index+1}const esc=v=>{v=v==null?'':String(v);return /[",\r\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v},iso=s=>{const n=Number(s);return isFinite(n)&&n>0?new Date(n*1000).toISOString():''};const cols=['title','start_time','end_time','description','exercise_title','superset_id','exercise_notes','set_index','set_type','weight_kg','reps','distance_km','duration_seconds','rpe'],rows=[cols.join(',')];for(const w of all){for(const ex of (w.exercises||[])){for(const st of (ex.sets||[])){rows.push([w.name,w.start_time?iso(w.start_time):'',w.end_time?iso(w.end_time):'',w.description,ex.title,ex.superset_id==null?'':ex.superset_id,ex.notes,st.index,st.indicator||st.type||'normal',typeof st.weight_kg==='number'?st.weight_kg:'',st.reps==null?'':st.reps,typeof st.distance_meters==='number'?st.distance_meters/1000:'',st.duration_seconds==null?'':st.duration_seconds,st.rpe==null?'':st.rpe].map(esc).join(','))}}}const csv=rows.join('\r\n')+'\r\n';const old=document.getElementById('forge-hevy-export');if(old)old.remove();const box=document.createElement('div');box.id='forge-hevy-export';box.style.cssText='position:fixed;inset:0;z-index:2147483647;background:rgba(9,11,8,.94);color:rgb(242,242,245);font:15px/1.4 -apple-system,sans-serif;padding:18px;display:flex;flex-direction:column;gap:10px';box.innerHTML='<strong style="font-size:18px">Forge - Hevy</strong><span>'+all.length+' entrenamientos listos. Pulsa Copiar todo y luego abre Forge, Ajustes, Hevy, Pegar de Hevy.</span><textarea id="forge-hevy-csv" readonly style="flex:1;box-sizing:border-box;background:rgb(21,26,18);color:rgb(221,232,200);border:1px solid rgb(58,74,34);border-radius:10px;padding:10px;font:12px/1.35 ui-monospace,monospace"></textarea><div style="display:flex;gap:10px"><button id="forge-hevy-copy" style="flex:1;padding:14px;border:0;border-radius:12px;background:rgb(201,247,58);color:rgb(12,16,5);font-weight:800;font-size:16px">Copiar todo</button><button id="forge-hevy-close" style="padding:14px 18px;border:1px solid rgb(68,68,68);border-radius:12px;background:rgb(27,31,24);color:rgb(221,221,221);font-weight:700;font-size:16px">Cerrar</button></div><span id="forge-hevy-msg" style="color:rgb(201,247,58);min-height:18px"></span>';document.body.appendChild(box);const ta=document.getElementById('forge-hevy-csv');ta.value=csv;const msg=document.getElementById('forge-hevy-msg');document.getElementById('forge-hevy-close').onclick=()=>box.remove();document.getElementById('forge-hevy-copy').onclick=async()=>{let ok=false;try{await navigator.clipboard.writeText(csv);ok=true}catch(e){}if(!ok){try{ta.focus();ta.select();ta.setSelectionRange(0,csv.length);ok=document.execCommand('copy')}catch(e){}}msg.textContent=ok?'Copiado. Ahora abre Forge y toca Pegar de Hevy.':'No se pudo copiar solo: manten pulsado el texto de arriba, Seleccionar todo, Copiar.'}}catch(e){alert('No se pudo exportar de Hevy: '+(e&&e.message?e.message:e)+'. Recarga hevy.com e intentalo otra vez.')}})()`;
+  function bookmarklet() { return 'javascript:' + BOOKMARKLET_CODE; }
+  function detectCsvKind(text) {
+    const parsed = parseCsv(text);
+    const hs = parsed.headers || [];
+    if (!hs.length) return null;
+    if (hs.some(h => /exercise_title|start_time|set_type|exercise_notes/.test(h))) return 'workouts';
+    if (hs.some(h => /^date$|fecha/.test(h)) && hs.some(h => /weight|fat|lean_mass|neck|chest|waist|hips|bicep|thigh|calf|shoulder|abdomen|forearm/.test(h))) return 'measurements';
+    return null;
+  }
 
   window.ForgeHevy = {
     sync: sync,
@@ -1167,8 +1239,11 @@
     importWorkoutsCsv: importWorkoutsCsv,
     importMeasurementsCsv: importMeasurementsCsv,
     parseCsv: parseCsv,
+    detectCsvKind: detectCsvKind,
+    bookmarklet: bookmarklet,
+    parseHevyDate: parseHevyDate,
     mapHevyWorkout: mapHevyWorkout,
     MEASURE_FIELDS: MEASURE_FIELDS,
-    _internals: { resolveTitle: resolveTitle, mapSetType: mapSetType, normalizeDateLoose: normalizeDateLoose }
+    _internals: { resolveTitle: resolveTitle, mapSetType: mapSetType, normalizeDateLoose: normalizeDateLoose, BOOKMARKLET_CODE: BOOKMARKLET_CODE }
   };
 })();

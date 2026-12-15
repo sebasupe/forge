@@ -1,6 +1,6 @@
-# Forge — entrenamiento de fuerza, todo desbloqueado (Edición Fundador 1.1.0)
+# Forge — entrenamiento de fuerza, todo desbloqueado (Edición Fundador 1.1.2)
 
-Forge es una app web progresiva (PWA) original para registrar entrenamientos de fuerza: rutinas con carpetas, entrenamiento en curso con superseries, RPE y temporizador de descanso, historial editable, progreso con gráficas, mapas musculares, medidas corporales completas, récords con medallas anuales, calculadoras y biblioteca de ejercicios. Sincroniza tus datos de **Hevy** (API oficial o CSV) de forma automática y en vivo mientras la app está abierta. Interfaz en español, tema oscuro y acento lima. No está afiliada a Hevy; usa únicamente la API pública de tu cuenta o los archivos que tú exportas.
+Forge es una app web progresiva (PWA) original para registrar entrenamientos de fuerza: rutinas con carpetas, entrenamiento en curso con superseries, RPE y temporizador de descanso, historial editable, progreso con gráficas, mapas musculares, medidas corporales completas, récords con medallas anuales, calculadoras y biblioteca de ejercicios. Sincroniza tus datos de **Hevy** sin clave API (puente desde hevy.com o CSV) o de forma automática y en vivo con la API oficial. Interfaz en español, tema oscuro y acento lima. No está afiliada a Hevy; usa únicamente la API de tu cuenta o los archivos que tú exportas.
 
 Todas las funciones están incluidas y desbloqueadas de forma permanente: sin cuenta, sin suscripción, sin anuncios y sin caducidad. Los datos viven en tu iPhone y la app funciona sin conexión.
 
@@ -26,7 +26,11 @@ Después, en el iPhone:
 2. Toca **Compartir** → **Añadir a pantalla de inicio** → **Añadir**.
 3. Listo: el icono de Forge queda en la pantalla de inicio y abre a pantalla completa, sin barra del navegador.
 
-No caduca ni pide pagos. Al publicar una versión nueva, Forge la descarga en segundo plano y se recarga sola una vez cuando el service worker nuevo toma el control; si no la ves cambiar en la primera apertura, ciérrala y vuelve a abrirla.
+No caduca ni pide pagos. Cómo llegan las versiones nuevas:
+
+- El service worker sirve **red primero** con un margen de 4,5 s: con internet siempre arranca el código recién publicado; sin cobertura usa la caché.
+- Al abrir o volver a Forge, la app consulta `version.json` sin caché. Si la versión publicada no coincide con la cargada, borra cachés y service workers viejos y se recarga una vez.
+- Si vienes de la versión 1.0 o 1.1.0 (caché vieja), la primera apertura instala el service worker nuevo y la app se recarga sola; si el icono sigue igual, ciérrala desde el selector de apps y ábrela otra vez.
 
 ## Sincronización con Hevy
 
@@ -50,14 +54,31 @@ No caduca ni pide pagos. Al publicar una versión nueva, Forge la descarga en se
 
 > En iPhone, una PWA instalada no puede ejecutar temporizadores en segundo plano: la sincronización en vivo corre mientras Forge está abierta y se pone al día al instante al reabrirla o recuperar cobertura.
 
-### Sin clave: importar CSV de Hevy
+## Sin clave API: puente desde hevy.com
 
-En **Ajustes → Hevy** puedes importar los archivos exportados desde Hevy (Perfil → Ajustes → Exportar e importar datos). Los archivos se leen en tu dispositivo; nada se sube a ningún servidor.
+El camino gratuito usa la sesión que ya tienes abierta en **hevy.com** desde Safari (no funciona dentro de la PWA: Safari y la app instalada tienen almacenamiento separado).
 
-- **Entrenamientos** (`workouts.csv`): crea o actualiza entrenos; si más tarde conectas la API, se adoptan sin duplicarse.
-- **Medidas** (`measurements.csv`): importa peso y perímetros por fecha.
+1. En Forge: **Ajustes → Hevy → Copiar marcador**.
+2. En **Safari**, abre `https://hevy.com` con tu cuenta iniciada. Toca **Compartir → Añadir marcador** en cualquier página, entra en **Marcadores**, edita ese marcador y pega el código copiado como URL.
+3. Estando en hevy.com, toca el marcador en **Marcadores**. El marcador lee tu sesión, descarga todos tus entrenamientos y abre un panel con el CSV; pulsa **Copiar todo**.
+4. Vuelve a Forge → **Ajustes → Hevy → Pegar de Hevy**. Forge lee el portapapeles, detecta si son entrenos o medidas e importa con **reemplazo**: borra los entrenos y medidas que vinieron antes de Hevy y conserva los que creaste tú en Forge. Si Safari pide permiso o bloquea el portapapeles, se abre un cuadro para pegar el texto a mano.
 
-Si tienes clave API y también CSV, la API tiene prioridad y adopta los entrenos importados por CSV del mismo día y nombre.
+Detalles del puente:
+
+- El marcador funciona en hevy.com porque usa la cookie de sesión (`auth2.0-token`) y la API web del propio sitio; si el token está caducado lo renueva con `refresh_token`. Forge nunca ve tu contraseña ni tu sesión.
+- Convierte todos los entrenamientos (nombre, fechas, descripción, ejercicios, notas, superseries, series, tipo, peso en kg, reps, distancia en km, duración y RPE) al CSV de Hevy.
+- **La web de Hevy no expone medidas corporales**: esas solo vienen del CSV de la app de Hevy (ver abajo).
+- El puente no requiere Hevy Pro, cuenta en Forge ni servidores intermedios.
+
+### Importar CSV de Hevy (entrenos y medidas)
+
+En **Ajustes → Hevy** pulsa **Importar CSV** y elige uno o varios archivos exportados desde la app de Hevy (Perfil → Ajustes → Exportar e importar datos → Exportar entrenamientos / Exportar medidas). Forge detecta el tipo de cada archivo, los lee en tu dispositivo y reemplaza los datos anteriores de Hevy igual que el puente. Es el único camino para las medidas corporales.
+
+Si también usas la clave API, la API tiene prioridad sobre los CSV y adopta los entrenos importados del mismo día y nombre.
+
+## Sincronización en vivo con la API (opcional, requiere Hevy Pro)
+
+Sigue disponible para quien tenga clave API. Se configura en **Ajustes → Hevy → Con clave API de Hevy Pro (opcional)**: pega la clave desde `https://hevy.com/settings?developer` y pulsa **Guardar y sincronizar**. Importa entrenos, rutinas con carpetas, medidas y ejercicios personalizados. En vivo consulta eventos cada 20 s y hace resincronización completa cada 5 min mientras Forge esté abierta; la clave se guarda solo en tu dispositivo.
 
 ## Funciones
 
@@ -70,7 +91,7 @@ Si tienes clave API y también CSV, la API tiene prioridad y adopta los entrenos
 - **Progreso** — estadísticas, gráfica semanal, **mapa muscular** con series por grupo (7/30/90 días), progresión por ejercicio, récords, **medallas anuales de PR** y **medidas corporales** (peso, grasa, masa magra y 14 perímetros) con gráfica por medida.
 - **Calculadoras** — **1RM estimado** (Epley con tabla de porcentajes), **discos de la barra** (discos por lado y sobrante) y **calentamiento** (series de aproximación).
 - **Biblioteca** — catálogo ampliado (129 ejercicios) con búsqueda en español e inglés, pasos, consejos, historial, récords y ejercicios personalizados.
-- **Ajustes** — perfil, unidades kg/lb, descanso, **Hevy** (clave, prueba, sincronización en vivo, sincronizar ahora, importar CSV), **calculadoras**, datos de ejemplo, respaldo JSON y borrado.
+- **Ajustes** — perfil, unidades kg/lb, descanso, **Hevy** (puente sin clave, pegar de Hevy, importar CSV, y clave API opcional con sincronización en vivo), **calculadoras**, datos de ejemplo, respaldo JSON y borrado.
 
 ### Límites conocidos
 
@@ -81,7 +102,8 @@ Si tienes clave API y también CSV, la API tiene prioridad y adopta los entrenos
 ## Datos, respaldo y privacidad
 
 - No hay servidor propio ni cuentas: los datos se guardan en `localStorage` bajo la clave `forge_data_v1`.
-- La única conexión externa es `https://api.hevyapp.com` cuando activas la sincronización con tu clave.
+- La única conexión externa de Forge es `https://api.hevyapp.com` cuando usas la clave API. El marcador se ejecuta aparte, dentro de `https://hevy.com`, y no envía nada a Forge: solo deja el CSV en tu portapapeles.
+- `version.json` es un archivo estático del mismo sitio que solo contiene el número de versión.
 - **Exportar respaldo** (json) → **Importar respaldo** carga un archivo exportado desde Ajustes.
 - En iPhone, los datos de una app instalada van asociados a su origen (`https://tu-dominio`). Si cambias de dominio, exporta e importa el respaldo.
 
@@ -91,7 +113,8 @@ Si tienes clave API y también CSV, la API tiene prioridad y adopta los entrenos
 forge/
 ├─ index.html              Armazón con meta iOS/PWA y arranque
 ├─ manifest.webmanifest    Instalación, iconos, colores
-├─ sw.js                   Service worker: caché del shell y offline
+├─ sw.js                   Service worker v3: red primero, caché de respaldo
+├─ version.json            Versión publicada para la autoactualización
 ├─ styles.css              Hoja de estilos (móvil primero, tema oscuro)
 ├─ icons/                  Iconos 192/512/maskable/180 y favicon
 └─ js/
@@ -106,7 +129,10 @@ Rutas relativas en todo el proyecto: el mismo contenido funciona en la raíz de 
 ## Solución de problemas
 
 - **No sale «Añadir a pantalla de inicio» en iOS**: usa Safari, espera a que cargue del todo y comprueba que la URL es `https://`.
-- **La app no se actualiza tras publicar cambios**: ciérrala y ábrela de nuevo; el service worker nuevo se instala y Forge se recarga sola una vez. Si hace falta, ábrela una segunda vez.
+- **La app no se actualiza tras publicar cambios**: el service worker v3 carga red primero y `version.json` fuerza la recarga si hay versión nueva; si vienes de una versión vieja, ciérrala desde el selector de apps y ábrela una segunda vez. En la PWA instalada la caché de Safari puede tardar unos minutos de GitHub Pages (`max-age=600`) en ver el archivo nuevo.
+- **El marcador no hace nada en Safari**: comprueba que lo guardaste en Marcadores (no en la barra de direcciones), que abriste `hevy.com` con la sesión iniciada y que tocas el marcador dentro de hevy.com. Si dice «sesion caducada», recarga hevy.com, inicia sesión y toca otra vez el marcador.
+- **Pegar de Hevy no lee el portapapeles**: Safari pide permiso al pegar; acepta el aviso. Si lo bloquea, se abre el cuadro «Pegar de Hevy» para pegar el texto a mano y pulsar **Importar y reemplazar**.
+- **Las medidas no llegan con el marcador**: la web de Hevy no las expone; expórtalas desde la app de Hevy y usa **Importar CSV**.
 - **La clave de Hevy da error 401**: copia de nuevo la clave desde `https://hevy.com/settings?developer`; requiere Hevy Pro.
 - **Error 429**: Hevy limitó las peticiones de tu cuenta; Forge reintenta solo en unos minutos.
 - **La importación CSV falla**: usa los CSV originales de Hevy (columnas `title`, `start_time`, `exercise_title`, `set_type`, `weight_kg`/`weight_lbs`, `reps`…); medidas con columnas como `weight_kg`, `fat_percent`, `waist`, etc.
